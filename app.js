@@ -3,6 +3,7 @@
 // EMIRATES FLIGHT PLANNER
 // Private Supabase Sync · Admin / Viewer
 // Hotel Preparation · Dubai Time Conversion
+// Landing Countdown
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -22,6 +23,7 @@ let currentRole = null;
 let airportDataReady = false;
 let handlingSession = false;
 let rosterChannel = null;
+let countdownInterval = null;
 
 const months = {
   jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
@@ -179,6 +181,47 @@ function flightRadarLink(number) {
 }
 
 // =====================================================
+// LANDING COUNTDOWN
+// =====================================================
+
+function updateLandingCountdown() {
+  const display=$("#landingCountdown");
+
+  if (!display) return;
+
+  const arrival=Number(display.dataset.arrival);
+
+  if (!Number.isFinite(arrival)) return;
+
+  const remaining=arrival-Date.now();
+
+  if (remaining<=0) {
+    display.textContent="LANDED";
+    return;
+  }
+
+  const totalMinutes=Math.ceil(remaining/60000);
+  const hours=Math.floor(totalMinutes/60);
+  const minutes=totalMinutes%60;
+
+  display.textContent=`${hours} h ${minutes} min`;
+}
+
+function startLandingCountdown() {
+  if (countdownInterval) {
+    clearInterval(countdownInterval);
+    countdownInterval=null;
+  }
+
+  updateLandingCountdown();
+
+  countdownInterval=setInterval(
+    updateLandingCountdown,
+    60000
+  );
+}
+
+// =====================================================
 // HOTEL PREPARATION
 // =====================================================
 
@@ -251,6 +294,11 @@ function hotelPreparationHTML(flight,dateOpts,timeOpts) {
 // =====================================================
 
 function render(flights) {
+
+  if (countdownInterval) {
+    clearInterval(countdownInterval);
+    countdownInterval=null;
+  }
 
   const now=new Date();
 
@@ -429,13 +477,15 @@ function render(flights) {
 
       <div class="divider"></div>
 
-      <div class="small">
-        ${active?"VOL EN COURS":"DÉPART DANS"}
-      </div>
-
-      <div class="route">
-        ${active?"En cours":count}
-      </div>
+      ${active ? `
+        <div class="small">LANDING IN</div>
+        <div class="route" id="landingCountdown"
+          data-arrival="${next.end.getTime()}">
+        </div>
+      ` : `
+        <div class="small">DÉPART DANS</div>
+        <div class="route">${count}</div>
+      `}
 
     </section>
 
@@ -472,6 +522,10 @@ function render(flights) {
     ${returnHTML}
 
   `;
+
+  if (active) {
+    startLandingCountdown();
+  }
 }
 
 // =====================================================
@@ -577,6 +631,12 @@ async function logout() {
 
   currentUser=null;
   currentRole=null;
+
+  if (countdownInterval) {
+    clearInterval(countdownInterval);
+    countdownInterval=null;
+  }
+
   showLogin("Déconnecté.");
 }
 
@@ -738,6 +798,11 @@ async function handleSession(session) {
         rosterChannel = null;
       }
 
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval=null;
+      }
+
       currentUser=null;
       currentRole=null;
       showLogin("Connecte-toi pour accéder au calendrier privé.");
@@ -847,6 +912,11 @@ $("#clear").addEventListener("click",async()=>{
     await clearRemoteRoster();
 
     localStorage.removeItem(STORAGE_KEY);
+
+    if (countdownInterval) {
+      clearInterval(countdownInterval);
+      countdownInterval=null;
+    }
 
     $("#content").innerHTML=
       '<div class="empty">Calendrier effacé. Importe un nouveau fichier .ics pour recommencer.</div>';
