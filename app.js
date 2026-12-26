@@ -572,10 +572,11 @@ async function handleSession(session) {
     }
 
     currentRole=role;
-    showApp(role);
+showApp(role);
 
-    await loadSharedRoster();
+subscribeToRosterChanges();
 
+await loadSharedRoster();
   } finally {
     handlingSession=false;
   }
