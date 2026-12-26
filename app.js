@@ -442,7 +442,42 @@ async function clearRemoteRoster() {
 
   if (error) throw error;
 }
+// =====================================================
+// AUTOMATIC REALTIME SYNCHRONIZATION
+// =====================================================
 
+function subscribeToRosterChanges() {
+  if (rosterChannel) {
+    sb.removeChannel(rosterChannel);
+    rosterChannel = null;
+  }
+
+  rosterChannel = sb
+    .channel("roster-live-sync")
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "rosters",
+        filter: `id=eq.${ROSTER_ID}`
+      },
+      async () => {
+        if (!currentUser) return;
+
+        $("#status").textContent =
+          "Nouveau calendrier détecté. Mise à jour…";
+
+        await loadSharedRoster();
+      }
+    )
+    .subscribe(status => {
+      if (status === "CHANNEL_ERROR") {
+        $("#status").textContent =
+          "Erreur de connexion à la synchronisation automatique.";
+      }
+    });
+}
 // =====================================================
 // LOAD SHARED ROSTER
 // =====================================================
