@@ -1,4 +1,3 @@
-
 // =====================================================
 // EMIRATES FLIGHT PLANNER
 // Private Supabase Sync · Admin / Viewer
@@ -6,6 +5,7 @@
 // Landing Countdown · Flight Progress Bar
 // Interactive 3D Globe · Dynamic Day / Night
 // Current Flight Only · Static Route · Emirates B777
+// Airport Flags · Live Airport Weather (Open-Meteo)
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -33,10 +33,139 @@ let globeFlights = [];
 let globeUpdateInterval = null;
 let globeFocusKey = null;
 
+// Weather
+let weatherInterval = null;
+let weatherCache = {};
+
 const months = {
   jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
   jul:6, aug:7, sep:8, oct:9, nov:10, dec:11
 };
+
+// =====================================================
+// COUNTRY FLAGS
+// =====================================================
+
+const countryISO = {
+  "united arab emirates":"AE",
+  "uae":"AE",
+  "france":"FR",
+  "united kingdom":"GB",
+  "uk":"GB",
+  "united states":"US",
+  "united states of america":"US",
+  "usa":"US",
+  "canada":"CA",
+  "australia":"AU",
+  "new zealand":"NZ",
+  "india":"IN",
+  "pakistan":"PK",
+  "bangladesh":"BD",
+  "sri lanka":"LK",
+  "nepal":"NP",
+  "japan":"JP",
+  "china":"CN",
+  "south korea":"KR",
+  "republic of korea":"KR",
+  "singapore":"SG",
+  "malaysia":"MY",
+  "thailand":"TH",
+  "vietnam":"VN",
+  "indonesia":"ID",
+  "philippines":"PH",
+  "hong kong":"HK",
+  "taiwan":"TW",
+  "germany":"DE",
+  "spain":"ES",
+  "italy":"IT",
+  "portugal":"PT",
+  "netherlands":"NL",
+  "belgium":"BE",
+  "switzerland":"CH",
+  "austria":"AT",
+  "ireland":"IE",
+  "greece":"GR",
+  "turkey":"TR",
+  "türkiye":"TR",
+  "russia":"RU",
+  "russian federation":"RU",
+  "ukraine":"UA",
+  "poland":"PL",
+  "czech republic":"CZ",
+  "czechia":"CZ",
+  "sweden":"SE",
+  "norway":"NO",
+  "denmark":"DK",
+  "finland":"FI",
+  "iceland":"IS",
+  "romania":"RO",
+  "hungary":"HU",
+  "croatia":"HR",
+  "serbia":"RS",
+  "bulgaria":"BG",
+  "cyprus":"CY",
+  "malta":"MT",
+  "luxembourg":"LU",
+  "south africa":"ZA",
+  "egypt":"EG",
+  "morocco":"MA",
+  "tunisia":"TN",
+  "algeria":"DZ",
+  "kenya":"KE",
+  "ethiopia":"ET",
+  "nigeria":"NG",
+  "ghana":"GH",
+  "tanzania":"TZ",
+  "uganda":"UG",
+  "senegal":"SN",
+  "ivory coast":"CI",
+  "cote d'ivoire":"CI",
+  "mauritius":"MU",
+  "seychelles":"SC",
+  "saudi arabia":"SA",
+  "qatar":"QA",
+  "bahrain":"BH",
+  "kuwait":"KW",
+  "oman":"OM",
+  "jordan":"JO",
+  "lebanon":"LB",
+  "israel":"IL",
+  "iran":"IR",
+  "iraq":"IQ",
+  "afghanistan":"AF",
+  "maldives":"MV",
+  "brazil":"BR",
+  "argentina":"AR",
+  "chile":"CL",
+  "mexico":"MX",
+  "colombia":"CO",
+  "peru":"PE",
+  "venezuela":"VE",
+  "panama":"PA",
+  "costa rica":"CR",
+  "cuba":"CU",
+  "dominican republic":"DO",
+  "jamaica":"JM"
+};
+
+function countryFlag(airport) {
+  const country = String(airport?.country || "").trim();
+
+  if (!country) return "🌍";
+
+  let iso = countryISO[country.toLowerCase()];
+
+  // Some airport databases provide ISO country codes directly.
+  if (!iso && /^[A-Za-z]{2}$/.test(country)) {
+    iso = country.toUpperCase();
+  }
+
+  if (!iso) return "🌍";
+
+  return String.fromCodePoint(
+    ...[...iso].map(c => 127397 + c.charCodeAt(0))
+  );
+}
 
 // =====================================================
 // ICS PARSING
@@ -188,6 +317,158 @@ function flightRadarLink(number) {
 }
 
 // =====================================================
+// WEATHER — OPEN-METEO
+// Free API · No key required · 15-minute cache
+// =====================================================
+
+function weatherDescription(code) {
+  const descriptions = {
+    0:["☀️","Ciel dégagé"],
+    1:["🌤️","Peu nuageux"],
+    2:["⛅","Partiellement nuageux"],
+    3:["☁️","Couvert"],
+    45:["🌫️","Brouillard"],
+    48:["🌫️","Brouillard givrant"],
+    51:["🌦️","Bruine légère"],
+    53:["🌦️","Bruine"],
+    55:["🌧️","Bruine forte"],
+    56:["🌧️","Bruine verglaçante"],
+    57:["🌧️","Bruine verglaçante forte"],
+    61:["🌧️","Pluie légère"],
+    63:["🌧️","Pluie"],
+    65:["🌧️","Pluie forte"],
+    66:["🌧️","Pluie verglaçante"],
+    67:["🌧️","Pluie verglaçante forte"],
+    71:["🌨️","Neige légère"],
+    73:["🌨️","Neige"],
+    75:["❄️","Neige forte"],
+    77:["🌨️","Grains de neige"],
+    80:["🌦️","Averses légères"],
+    81:["🌧️","Averses"],
+    82:["⛈️","Averses fortes"],
+    85:["🌨️","Averses de neige"],
+    86:["❄️","Averses de neige fortes"],
+    95:["⛈️","Orage"],
+    96:["⛈️","Orage et grêle"],
+    99:["⛈️","Orage et forte grêle"]
+  };
+
+  return descriptions[code] || ["🌡️","Conditions actuelles"];
+}
+
+async function getAirportWeather(code) {
+  const airport = airportDB[code];
+
+  if (!airport ||
+      !Number.isFinite(airport.lat) ||
+      !Number.isFinite(airport.lng)) {
+    return null;
+  }
+
+  const cached = weatherCache[code];
+
+  if (cached && Date.now()-cached.time < 15*60*1000) {
+    return cached.data;
+  }
+
+  const url =
+    "https://api.open-meteo.com/v1/forecast" +
+    `?latitude=${airport.lat}` +
+    `&longitude=${airport.lng}` +
+    "&current=temperature_2m,weather_code,wind_speed_10m" +
+    "&timezone=auto";
+
+  try {
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error("Weather API error");
+    }
+
+    const result = await response.json();
+    const current = result.current;
+
+    if (!current) return null;
+
+    const data = {
+      temperature:Math.round(current.temperature_2m),
+      code:current.weather_code,
+      wind:Math.round(current.wind_speed_10m)
+    };
+
+    weatherCache[code] = {
+      time:Date.now(),
+      data
+    };
+
+    return data;
+
+  } catch(err) {
+    console.warn("Météo indisponible pour",code,err);
+    return null;
+  }
+}
+
+async function updateFlightWeather() {
+  const elements = [
+    ...document.querySelectorAll("[data-weather-airport]")
+  ];
+
+  const codes = [
+    ...new Set(elements.map(el=>el.dataset.weatherAirport))
+  ];
+
+  if (!codes.length) return;
+
+  const results = await Promise.all(
+    codes.map(async code => [
+      code,
+      await getAirportWeather(code)
+    ])
+  );
+
+  const weatherByAirport = Object.fromEntries(results);
+
+  elements.forEach(el => {
+    const code = el.dataset.weatherAirport;
+    const weather = weatherByAirport[code];
+
+    if (!weather) {
+      el.innerHTML = `
+        <span class="weather-icon">🌡️</span>
+        <span class="weather-detail">Météo indisponible</span>
+      `;
+      return;
+    }
+
+    const [icon,description] =
+      weatherDescription(weather.code);
+
+    el.innerHTML = `
+      <span class="weather-icon">${icon}</span>
+      <span class="weather-temp">${weather.temperature}°</span>
+      <span class="weather-detail">
+        ${description} · Vent ${weather.wind} km/h
+      </span>
+    `;
+  });
+}
+
+function startWeatherUpdates() {
+  if (weatherInterval) {
+    clearInterval(weatherInterval);
+    weatherInterval=null;
+  }
+
+  updateFlightWeather();
+
+  weatherInterval=setInterval(
+    updateFlightWeather,
+    15*60*1000
+  );
+}
+
+// =====================================================
 // LANDING COUNTDOWN + FLIGHT PROGRESS
 // =====================================================
 
@@ -300,7 +581,7 @@ function initializeGlobe() {
       .labelsData([])
       .labelLat("lat")
       .labelLng("lng")
-      .labelText("code")
+      .labelText(d=>`${d.flag} ${d.code}`)
       .labelSize(0.9)
       .labelColor("#e8f5fb")
       .labelDotRadius(0.14)
@@ -318,7 +599,7 @@ function initializeGlobe() {
       .arcDashLength(1)
       .arcDashGap(0)
 
-      // Aircraft positioned at the same altitude as its route
+      // Aircraft
       .htmlElementsData([])
       .htmlLat("lat")
       .htmlLng("lng")
@@ -349,17 +630,12 @@ function initializeGlobe() {
 }
 
 // =====================================================
-// NEW EMIRATES B777 MARKER
-// White pearl fuselage · Gold details · Emirates colours
-// ALEX label below aircraft
+// EMIRATES B777 MARKER
 // =====================================================
 
 function createAircraftMarker(d) {
   const el=document.createElement("div");
 
-  // The geographic anchor is the centre of the aircraft.
-  // The ALEX label is positioned outside the anchor area.
-  // This prevents the label from shifting the aircraft.
   el.style.position="relative";
   el.style.width="58px";
   el.style.height="78px";
@@ -416,7 +692,6 @@ function createAircraftMarker(d) {
         </linearGradient>
       </defs>
 
-      <!-- Horizontal stabilizer -->
       <path d="
         M69 174
         L20 202
@@ -431,7 +706,6 @@ function createAircraftMarker(d) {
         stroke="#8999a6"
         stroke-width="1.7"/>
 
-      <!-- Tail fin: deep Emirates red -->
       <path d="
         M73 177
         L65 207
@@ -442,7 +716,6 @@ function createAircraftMarker(d) {
         stroke="#711323"
         stroke-width="1.5"/>
 
-      <!-- Main swept wings -->
       <path d="
         M69 65
         L8 104
@@ -465,11 +738,9 @@ function createAircraftMarker(d) {
         stroke="#84939e"
         stroke-width="2"/>
 
-      <!-- Wing structure -->
       <path d="M18 108 L66 100 M142 108 L94 100"
         stroke="#9aa9b4" stroke-width="1.4" fill="none"/>
 
-      <!-- Gold wing accents -->
       <path d="
         M24 111 L64 104
         M136 111 L96 104"
@@ -477,7 +748,6 @@ function createAircraftMarker(d) {
         stroke-width="2.5"
         fill="none"/>
 
-      <!-- Left engine -->
       <path d="
         M39 112
         Q34 119 35 135
@@ -490,7 +760,6 @@ function createAircraftMarker(d) {
         stroke="#dce3e8"
         stroke-width="2"/>
 
-      <!-- Right engine -->
       <path d="
         M109 112
         Q103 119 104 135
@@ -503,18 +772,15 @@ function createAircraftMarker(d) {
         stroke="#dce3e8"
         stroke-width="2"/>
 
-      <!-- Engine intakes -->
       <ellipse cx="45" cy="119" rx="5" ry="3" fill="#101d29"/>
       <ellipse cx="115" cy="119" rx="5" ry="3" fill="#101d29"/>
 
-      <!-- Engine fan details -->
       <path d="M45 123 L45 147 M115 123 L115 147"
         stroke="#c4cdd3" stroke-width="1.5"/>
 
       <path d="M40 130 L50 130 M110 130 L120 130"
         stroke="#e6edf1" stroke-width="1"/>
 
-      <!-- Main white pearl fuselage -->
       <path d="
         M80 7
         Q91 17 91 38
@@ -530,7 +796,6 @@ function createAircraftMarker(d) {
         stroke="#8796a1"
         stroke-width="2"/>
 
-      <!-- Fine gold fuselage detail: no red stripe -->
       <path d="
         M72 54
         L72 145
@@ -542,7 +807,6 @@ function createAircraftMarker(d) {
         stroke-width="1.8"
         fill="none"/>
 
-      <!-- Cockpit windows -->
       <path d="
         M73 18
         Q80 12 87 18
@@ -556,7 +820,6 @@ function createAircraftMarker(d) {
       <path d="M80 14 L80 27"
         stroke="#a9bac6" stroke-width="1"/>
 
-      <!-- Passenger windows -->
       <path d="
         M72 40 L72 47
         M88 40 L88 47
@@ -564,11 +827,9 @@ function createAircraftMarker(d) {
         M88 72 L88 75"
         stroke="#536b7e" stroke-width="1.5"/>
 
-      <!-- Gold detail on tail -->
       <path d="M70 188 L90 188"
         stroke="#f1d18c" stroke-width="2.5"/>
 
-      <!-- Emirates-inspired tail colours -->
       <path d="
         M71 193 L89 193
         M73 199 L87 199"
@@ -577,21 +838,18 @@ function createAircraftMarker(d) {
       <path d="M75 205 L85 205"
         stroke="#16834b" stroke-width="3"/>
 
-      <!-- Wingtip details -->
       <path d="M8 104 L18 110 L12 115 L7 111 Z"
         fill="#a91f32"/>
 
       <path d="M152 104 L142 110 L148 115 L153 111 Z"
         fill="#a91f32"/>
 
-      <!-- Subtle gold tail line -->
       <path d="M74 180 L80 176 L86 180"
         stroke="#e7c47f" stroke-width="2" fill="none"/>
 
     </svg>
   `;
 
-  // ALEX label: independent of the geographic anchor
   const label=document.createElement("div");
 
   label.textContent="ALEX";
@@ -966,16 +1224,17 @@ function updateGlobe() {
   airports.push({
     code:activeFlight.origin,
     lat:origin.lat,
-    lng:origin.lng
+    lng:origin.lng,
+    flag:countryFlag(origin)
   });
 
   airports.push({
     code:activeFlight.destination,
     lat:destination.lat,
-    lng:destination.lng
+    lng:destination.lng,
+    flag:countryFlag(destination)
   });
 
-  // One static route only
   arcs.push({
     startLat:origin.lat,
     startLng:origin.lng,
@@ -983,7 +1242,6 @@ function updateGlobe() {
     endLng:destination.lng
   });
 
-  // Estimated position along the great circle
   const fraction=Math.max(0,Math.min(1,
     (now-activeFlight.start.getTime())/
     (activeFlight.end.getTime()-activeFlight.start.getTime())
@@ -1010,8 +1268,6 @@ function updateGlobe() {
     currentDate
   );
 
-  // Match aircraft altitude to the curved route.
-  // The aircraft follows the same vertical profile as the arc.
   const routeAltitude=0.18*Math.sin(Math.PI*fraction);
 
   planes.push({
@@ -1148,6 +1404,19 @@ function hotelPreparationHTML(flight,dateOpts,timeOpts) {
 }
 
 // =====================================================
+// FLIGHT WEATHER HTML
+// =====================================================
+
+function weatherHTML(code) {
+  return `
+    <div class="flight-weather"
+         data-weather-airport="${code}">
+      <span class="weather-loading">Météo…</span>
+    </div>
+  `;
+}
+
+// =====================================================
 // RENDER FLIGHTS
 // =====================================================
 
@@ -1155,6 +1424,11 @@ function render(flights) {
   if (countdownInterval) {
     clearInterval(countdownInterval);
     countdownInterval=null;
+  }
+
+  if (weatherInterval) {
+    clearInterval(weatherInterval);
+    weatherInterval=null;
   }
 
   const now=new Date();
@@ -1217,9 +1491,20 @@ function render(flights) {
     ? `
       <section class="card return">
         <div class="label">RETURN TO DUBAI</div>
-        <div class="flightno">${ret.number}</div>
-        <div class="route">${ret.origin} → DXB</div>
+
+        <div class="flight-heading">
+          <div>
+            <div class="flightno">${ret.number}</div>
+            <div class="route">${ret.origin} → DXB</div>
+          </div>
+          <div class="flight-weather-group">
+            ${weatherHTML(ret.origin)}
+            ${weatherHTML("DXB")}
+          </div>
+        </div>
+
         <div class="divider"></div>
+
         <div class="grid">
           <div>
             <div class="small">DÉPART · ${ret.origin}</div>
@@ -1237,6 +1522,7 @@ function render(flights) {
           </div>
         </div>
       </section>
+
       ${ret.origin !== "DXB"
         ? hotelPreparationHTML(ret,dateOpts,timeOpts)
         : ""}
@@ -1256,33 +1542,42 @@ function render(flights) {
         ${active?"CURRENT FLIGHT":"NEXT FLIGHT"}
       </div>
 
-      <a
-        class="flightno"
-        href="${radarURL}"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Suivre ${next.number} sur Flightradar24"
-        title="Suivre sur Flightradar24"
-        style="
-          display:inline-block;
-          color:inherit;
-          text-decoration:none;
-          cursor:pointer;
-          border-bottom:1px dashed #48d9ff;
-          padding-bottom:3px;
-        "
-      >
-        ${next.number}
-        <span style="
-          font-size:0.48em;
-          color:#48d9ff;
-          vertical-align:middle;
-          margin-left:8px;
-        ">↗</span>
-      </a>
+      <div class="flight-heading">
+        <div>
+          <a
+            class="flightno"
+            href="${radarURL}"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Suivre ${next.number} sur Flightradar24"
+            title="Suivre sur Flightradar24"
+            style="
+              display:inline-block;
+              color:inherit;
+              text-decoration:none;
+              cursor:pointer;
+              border-bottom:1px dashed #48d9ff;
+              padding-bottom:3px;
+            "
+          >
+            ${next.number}
+            <span style="
+              font-size:0.48em;
+              color:#48d9ff;
+              vertical-align:middle;
+              margin-left:8px;
+            ">↗</span>
+          </a>
 
-      <div class="route">
-        ${next.origin} → ${next.destination}
+          <div class="route">
+            ${next.origin} → ${next.destination}
+          </div>
+        </div>
+
+        <div class="flight-weather-group">
+          ${weatherHTML(next.origin)}
+          ${weatherHTML(next.destination)}
+        </div>
       </div>
 
       <div class="divider"></div>
@@ -1390,6 +1685,8 @@ function render(flights) {
   if (active) {
     startLandingCountdown();
   }
+
+  startWeatherUpdates();
 }
 
 // =====================================================
@@ -1437,7 +1734,8 @@ async function loadAirports() {
       airportDB[v.iata.toUpperCase()]={
         tz:v.tz,
         lat:Number(v.lat),
-        lng:Number(v.lon)
+        lng:Number(v.lon),
+        country:v.country || v.iso_country || ""
       };
     }
   }
@@ -1506,6 +1804,11 @@ async function logout() {
   if (countdownInterval) {
     clearInterval(countdownInterval);
     countdownInterval=null;
+  }
+
+  if (weatherInterval) {
+    clearInterval(weatherInterval);
+    weatherInterval=null;
   }
 
   if (globeUpdateInterval) {
@@ -1684,6 +1987,11 @@ async function handleSession(session) {
         countdownInterval=null;
       }
 
+      if (weatherInterval) {
+        clearInterval(weatherInterval);
+        weatherInterval=null;
+      }
+
       if (globeUpdateInterval) {
         clearInterval(globeUpdateInterval);
         globeUpdateInterval=null;
@@ -1804,6 +2112,11 @@ $("#clear").addEventListener("click",async()=>{
     if (countdownInterval) {
       clearInterval(countdownInterval);
       countdownInterval=null;
+    }
+
+    if (weatherInterval) {
+      clearInterval(weatherInterval);
+      weatherInterval=null;
     }
 
     if (globeUpdateInterval) {
