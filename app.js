@@ -2,7 +2,7 @@
 // =====================================================
 // EMIRATES FLIGHT PLANNER
 // Private Supabase Sync · Admin / Viewer
-// Original flight extraction and display logic preserved
+// Apple Weather inspired flight display
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -22,6 +22,7 @@ let currentRole = null;
 let airportDataReady = false;
 let handlingSession = false;
 let rosterChannel = null;
+
 const months = {
   jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
   jul:6, aug:7, sep:8, oct:9, nov:10, dec:11
@@ -171,6 +172,12 @@ function airportTime(d,code,opts) {
   return fmt(d,tz,opts);
 }
 
+// Flightradar24 flight search link
+function flightRadarLink(number) {
+  return "https://www.flightradar24.com/data/flights/" +
+    encodeURIComponent(number.toLowerCase());
+}
+
 function render(flights) {
   const now=new Date();
 
@@ -224,6 +231,8 @@ function render(flights) {
   const leave=new Date(next.start-homeMins*60000);
   const brief=new Date(next.start-briefMins*60000);
 
+  const radarURL=flightRadarLink(next.number);
+
   const returnHTML=ret
     ? `<section class="card return">
         <div class="label">RETURN TO DUBAI</div>
@@ -249,39 +258,80 @@ function render(flights) {
   content.innerHTML=`
     <section class="card">
       <div class="label">${active?"CURRENT FLIGHT":"NEXT FLIGHT"}</div>
-      <div class="flightno">${next.number}</div>
+
+      <a
+        class="flightno"
+        href="${radarURL}"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Suivre ${next.number} sur Flightradar24"
+        title="Suivre sur Flightradar24"
+        style="
+          display:inline-block;
+          color:inherit;
+          text-decoration:none;
+          cursor:pointer;
+          border-bottom:1px dashed #48d9ff;
+          padding-bottom:3px;
+        "
+      >${next.number}<span style="
+        font-size:0.48em;
+        color:#48d9ff;
+        vertical-align:middle;
+        margin-left:8px;
+      ">↗</span></a>
+
       <div class="route">${next.origin} → ${next.destination}</div>
+
       <div class="divider"></div>
+
       <div class="grid">
         <div>
           <div class="small">DÉPART · ${next.origin}</div>
           <b>${airportTime(next.start,next.origin,dateOpts)}</b>
           <div><b>${airportTime(next.start,next.origin,timeOpts)}</b></div>
+
+          <div class="small" style="color:#48d9ff;margin-top:8px">
+            HEURE À DUBAI
+          </div>
+          <b>${airportTime(next.start,"DXB",timeOpts)}</b>
         </div>
+
         <div>
           <div class="small">ARRIVÉE · ${next.destination}</div>
           <b>${airportTime(next.end,next.destination,dateOpts)}</b>
           <div><b>${airportTime(next.end,next.destination,timeOpts)}</b></div>
+
+          <div class="small" style="color:#48d9ff;margin-top:8px">
+            HEURE À DUBAI
+          </div>
+          <b>${airportTime(next.end,"DXB",timeOpts)}</b>
         </div>
       </div>
+
       <div class="divider"></div>
+
       <div class="small">${active?"VOL EN COURS":"DÉPART DANS"}</div>
       <div class="route">${active?"En cours":count}</div>
     </section>
-    ${returnHTML}
-    <section class="card">
+
+    <section class="card preparation">
       <div class="label">PREPARATION</div>
       <div class="grid">
         <div>
           <div class="small">LEAVE HOME</div>
-          <b>${airportTime(leave,next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</b>
+          <b>${airportTime(leave,next.origin,timeOpts)}</b>
         </div>
+
         <div>
           <div class="small">BRIEFING / PICK-UP</div>
-          <b>${airportTime(brief,next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</b>
+          <b>${airportTime(brief,next.origin,timeOpts)}</b>
         </div>
       </div>
-    </section>`;
+    </section>
+
+    ${returnHTML}
+  `;
 }
 
 // =====================================================
@@ -442,6 +492,7 @@ async function clearRemoteRoster() {
 
   if (error) throw error;
 }
+
 // =====================================================
 // AUTOMATIC REALTIME SYNCHRONIZATION
 // =====================================================
@@ -478,6 +529,7 @@ function subscribeToRosterChanges() {
       }
     });
 }
+
 // =====================================================
 // LOAD SHARED ROSTER
 // =====================================================
@@ -542,12 +594,10 @@ async function handleSession(session) {
   try {
     if (!session?.user) {
       if (rosterChannel) {
+        sb.removeChannel(rosterChannel);
+        rosterChannel = null;
+      }
 
-  sb.removeChannel(rosterChannel);
-
-  rosterChannel = null;
-
-}
       currentUser=null;
       currentRole=null;
       showLogin("Connecte-toi pour accéder au calendrier privé.");
@@ -579,11 +629,12 @@ async function handleSession(session) {
     }
 
     currentRole=role;
-showApp(role);
+    showApp(role);
 
-subscribeToRosterChanges();
+    subscribeToRosterChanges();
 
-await loadSharedRoster();
+    await loadSharedRoster();
+
   } finally {
     handlingSession=false;
   }
