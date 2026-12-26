@@ -5,7 +5,7 @@
 // Hotel Preparation · Dubai Time Conversion
 // Landing Countdown · Flight Progress Bar
 // Interactive 3D Globe · Dynamic Day / Night
-// Emirates Boeing 777 Aircraft Marker
+// Current Flight Only · Static Route · Emirates B777
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -266,10 +266,8 @@ function initializeGlobe() {
     globeInstance=Globe()(container)
       .width(width)
       .height(height)
-
       .backgroundColor("rgba(0,0,0,0)")
 
-      // Daytime Earth texture
       .globeImageUrl(
         "https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
       )
@@ -291,45 +289,43 @@ function initializeGlobe() {
       .polygonAltitude(0.003)
       .polygonCapCurvatureResolution(5)
 
-      // Airports
+      // Only current flight airports
       .pointsData([])
       .pointLat("lat")
       .pointLng("lng")
       .pointColor(d=>d.code==="DXB"?"#d8b66b":"#4bd7e8")
       .pointAltitude(0.012)
-      .pointRadius(d=>d.code==="DXB"?0.38:0.22)
+      .pointRadius(0.28)
 
-      // Airport labels
       .labelsData([])
       .labelLat("lat")
       .labelLng("lng")
       .labelText("code")
-      .labelSize(d=>d.code==="DXB"?1.2:0.8)
-      .labelColor(d=>d.code==="DXB"?"#f4d28b":"#d9edf5")
-      .labelDotRadius(0.18)
+      .labelSize(0.9)
+      .labelColor("#e8f5fb")
+      .labelDotRadius(0.14)
       .labelAltitude(0.025)
 
-      // Flight routes
+      // Static route: no moving dashes
       .arcsData([])
       .arcStartLat("startLat")
       .arcStartLng("startLng")
       .arcEndLat("endLat")
       .arcEndLng("endLng")
-      .arcColor(d=>d.color)
-      .arcAltitude(d=>d.altitude)
-      .arcStroke(0.45)
-      .arcDashLength(0.45)
-      .arcDashGap(0.25)
-      .arcDashAnimateTime(2500)
+      .arcColor(()=>"rgba(75,215,232,0.95)")
+      .arcAltitude(0.18)
+      .arcStroke(0.65)
+      .arcDashLength(1)
+      .arcDashGap(0)
+      .arcDashAnimateTime(0)
 
-      // Emirates B777 aircraft
+      // Emirates B777
       .htmlElementsData([])
       .htmlLat("lat")
       .htmlLng("lng")
       .htmlAltitude(0.045)
       .htmlElement(d=>createAircraftMarker(d));
 
-    // Initial view
     globeInstance.pointOfView({
       lat:25.2532,
       lng:55.3657,
@@ -354,9 +350,9 @@ function initializeGlobe() {
 }
 
 // =====================================================
-// EMIRATES B777 MARKER
-// Nose of aircraft points upwards (north).
-// CSS rotation aligns it with the flight bearing.
+// DETAILED EMIRATES B777 MARKER
+// Top-down view. Nose points north.
+// CSS rotation aligns nose with calculated heading.
 // =====================================================
 
 function createAircraftMarker(d) {
@@ -371,116 +367,206 @@ function createAircraftMarker(d) {
 
   const plane=document.createElement("div");
 
-  plane.style.width="42px";
-  plane.style.height="58px";
+  plane.style.width="54px";
+  plane.style.height="76px";
   plane.style.transform=`rotate(${d.heading}deg)`;
   plane.style.transformOrigin="50% 50%";
-  plane.style.filter="drop-shadow(0 0 5px rgba(75,215,232,.9))";
+  plane.style.filter=
+    "drop-shadow(0 2px 5px rgba(0,0,0,.85)) drop-shadow(0 0 5px rgba(75,215,232,.55))";
 
   plane.innerHTML=`
-    <svg viewBox="0 0 120 170"
-         width="42"
-         height="58"
+    <svg viewBox="0 0 160 230"
+         width="54"
+         height="76"
          xmlns="http://www.w3.org/2000/svg">
+
+      <defs>
+        <linearGradient id="fuselage" x1="0" x2="1">
+          <stop offset="0" stop-color="#cbd3da"/>
+          <stop offset="0.35" stop-color="#ffffff"/>
+          <stop offset="0.7" stop-color="#f4f6f7"/>
+          <stop offset="1" stop-color="#aebbc5"/>
+        </linearGradient>
+
+        <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff"/>
+          <stop offset="1" stop-color="#b9c6d0"/>
+        </linearGradient>
+
+        <linearGradient id="engine" x1="0" x2="1">
+          <stop offset="0" stop-color="#26394b"/>
+          <stop offset="0.5" stop-color="#73818d"/>
+          <stop offset="1" stop-color="#26394b"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Horizontal stabilizer -->
+      <path d="
+        M69 174
+        L20 202
+        Q15 207 24 209
+        L73 196
+        L87 196
+        L136 209
+        Q145 207 140 202
+        L91 174
+        Z"
+        fill="url(#wing)"
+        stroke="#8999a6"
+        stroke-width="1.7"/>
+
+      <!-- Tail fin -->
+      <path d="
+        M73 177
+        L65 207
+        Q80 216 95 207
+        L87 177
+        Z"
+        fill="#b51f32"
+        stroke="#8d1727"
+        stroke-width="1.5"/>
 
       <!-- Main wings -->
       <path d="
-        M54 48
-        L5 68
-        Q1 72 8 76
-        L48 70
-        L54 108
-        L27 130
-        Q23 135 31 136
-        L58 124
-        L62 124
-        L89 136
-        Q97 135 93 130
-        L66 108
-        L72 70
-        L112 76
-        Q119 72 115 68
-        L66 48
+        M69 65
+        L8 104
+        Q2 111 12 115
+        L67 105
+        L72 157
+        L49 180
+        Q45 187 56 186
+        L79 170
+        L81 170
+        L104 186
+        Q115 187 111 180
+        L88 157
+        L93 105
+        L148 115
+        Q158 111 152 104
+        L91 65
         Z"
-        fill="#f5f5f3"
-        stroke="#b8c5d0"
-        stroke-width="1.5"/>
+        fill="url(#wing)"
+        stroke="#9aa9b4"
+        stroke-width="2"/>
 
-      <!-- Twin engines -->
-      <ellipse cx="31" cy="81" rx="8" ry="17"
-        fill="#26394b" stroke="#d6dce0" stroke-width="2"/>
-      <ellipse cx="89" cy="81" rx="8" ry="17"
-        fill="#26394b" stroke="#d6dce0" stroke-width="2"/>
+      <!-- Wing panel lines -->
+      <path d="M18 108 L66 100 M142 108 L94 100"
+        stroke="#9aa9b4" stroke-width="1.4" fill="none"/>
 
-      <!-- Engine highlights -->
-      <ellipse cx="31" cy="81" rx="3" ry="11" fill="#7d8b97"/>
-      <ellipse cx="89" cy="81" rx="3" ry="11" fill="#7d8b97"/>
-
-      <!-- Fuselage -->
+      <!-- Left engine -->
       <path d="
-        M60 5
-        Q67 12 67 28
-        L68 107
-        L64 151
-        Q62 160 60 165
-        Q58 160 56 151
-        L52 107
-        L53 28
-        Q53 12 60 5
+        M39 112
+        Q34 119 35 135
+        L40 153
+        Q45 159 51 153
+        L56 135
+        Q57 119 51 112
         Z"
-        fill="#ffffff"
-        stroke="#c5cbd1"
-        stroke-width="1.5"/>
+        fill="url(#engine)"
+        stroke="#d6dde2"
+        stroke-width="2"/>
+
+      <!-- Right engine -->
+      <path d="
+        M109 112
+        Q103 119 104 135
+        L109 153
+        Q115 159 120 153
+        L125 135
+        Q126 119 121 112
+        Z"
+        fill="url(#engine)"
+        stroke="#d6dde2"
+        stroke-width="2"/>
+
+      <!-- Engine intake -->
+      <ellipse cx="45" cy="119" rx="5" ry="3"
+        fill="#111e2b"/>
+      <ellipse cx="115" cy="119" rx="5" ry="3"
+        fill="#111e2b"/>
+
+      <!-- Engine fan detail -->
+      <path d="M45 123 L45 147 M115 123 L115 147"
+        stroke="#aab6bf" stroke-width="1.5"/>
+
+      <!-- Main fuselage -->
+      <path d="
+        M80 7
+        Q91 17 91 38
+        L92 147
+        L87 190
+        Q84 211 80 222
+        Q76 211 73 190
+        L68 147
+        L69 38
+        Q69 17 80 7
+        Z"
+        fill="url(#fuselage)"
+        stroke="#9eabb5"
+        stroke-width="2"/>
 
       <!-- Emirates red fuselage stripe -->
       <path d="
-        M54 38
-        L66 38
-        L66 105
-        L63 148
-        L60 158
-        L57 148
-        L54 105
+        M70 54
+        L90 54
+        L90 145
+        L85 190
+        L80 210
+        L75 190
+        L70 145
         Z"
         fill="#b51f32"/>
 
-      <!-- Gold detail -->
+      <!-- Gold stripe -->
       <path d="
-        M55 41 L65 41
-        M55 105 L65 105"
-        stroke="#d9b56d"
+        M70 59 L90 59
+        M70 64 L90 64"
+        stroke="#d8b66b"
         stroke-width="2"/>
-
-      <!-- Tail -->
-      <path d="
-        M54 127
-        L24 145
-        Q20 148 27 150
-        L57 143
-        L63 143
-        L93 150
-        Q100 148 96 145
-        L66 127
-        Z"
-        fill="#ffffff"
-        stroke="#b8c5d0"
-        stroke-width="1.5"/>
-
-      <!-- Red tail accent -->
-      <path d="
-        M27 146 L57 132
-        L57 141 L31 149 Z"
-        fill="#b51f32"/>
 
       <!-- Cockpit windows -->
       <path d="
-        M56 13 Q60 9 64 13
-        L64 20 L56 20 Z"
-        fill="#273e54"/>
+        M73 18
+        Q80 12 87 18
+        L86 27
+        L74 27
+        Z"
+        fill="#20384d"/>
 
-      <!-- Emirates-inspired gold mark -->
-      <path d="M57 52 L63 52 L63 55 L57 55 Z"
-        fill="#d9b56d"/>
+      <path d="M80 13 L80 27"
+        stroke="#b5c4ce" stroke-width="1"/>
+
+      <!-- Passenger windows -->
+      <path d="
+        M72 40 L72 47
+        M88 40 L88 47
+        M72 72 L72 75
+        M88 72 L88 75"
+        stroke="#52697b" stroke-width="1.5"/>
+
+      <!-- Wing Emirates gold detail -->
+      <path d="
+        M24 111 L64 104
+        M136 111 L96 104"
+        stroke="#d8b66b" stroke-width="2" fill="none"/>
+
+      <!-- Tail UAE-inspired colours -->
+      <path d="
+        M68 184 L80 179 L92 184
+        L95 205 L80 211 L65 205 Z"
+        fill="#b51f32"/>
+
+      <path d="M71 190 L89 190"
+        stroke="#ffffff" stroke-width="3"/>
+
+      <path d="M73 197 L87 197"
+        stroke="#16834b" stroke-width="3"/>
+
+      <!-- Wingtip red accents -->
+      <path d="M8 104 L18 110 L12 115 L7 111 Z"
+        fill="#b51f32"/>
+      <path d="M152 104 L142 110 L148 115 L153 111 Z"
+        fill="#b51f32"/>
 
     </svg>
   `;
@@ -495,7 +581,8 @@ function createAircraftMarker(d) {
   badge.style.letterSpacing="1px";
   badge.style.color=d.daylight?"#071426":"#ffffff";
   badge.style.background=d.daylight?"#f4d28b":"#24415d";
-  badge.style.border="1px solid "+(d.daylight?"#ffe5a5":"#4bd7e8");
+  badge.style.border="1px solid "+
+    (d.daylight?"#ffe5a5":"#4bd7e8");
   badge.style.boxShadow="0 0 10px #0008";
 
   const flightLabel=document.createElement("div");
@@ -593,7 +680,6 @@ function calculateBearing(startLat,startLng,endLat,endLng) {
 
 // =====================================================
 // SUN POSITION
-// Returns solar declination and subsolar longitude.
 // =====================================================
 
 function normalizeLongitude(value) {
@@ -684,8 +770,6 @@ function isDaylight(lat,lng,date=new Date()) {
 
 // =====================================================
 // NIGHT HEMISPHERE POLYGON
-// Draws the dark half of the Earth.
-// The boundary follows the solar terminator.
 // =====================================================
 
 function destinationPoint(lat,lng,bearing,distance) {
@@ -720,14 +804,12 @@ function destinationPoint(lat,lng,bearing,distance) {
 function createNightPolygon(date=new Date()) {
   const sun=sunPosition(date);
 
-  // The centre of the night hemisphere is opposite the Sun.
   const nightLat=-sun.declination;
   const nightLng=normalizeLongitude(sun.longitude+180);
 
   const ring=[];
   const steps=180;
 
-  // 90 degrees from the anti-solar point gives the terminator.
   for (let i=0;i<=steps;i++) {
     const bearing=i/steps*360;
 
@@ -806,7 +888,7 @@ function focusOnFlight(flight,origin,destination) {
 }
 
 // =====================================================
-// UPDATE GLOBE
+// UPDATE GLOBE — CURRENT FLIGHT ONLY
 // =====================================================
 
 function updateGlobe() {
@@ -815,165 +897,136 @@ function updateGlobe() {
   const now=Date.now();
   const currentDate=new Date(now);
 
-  const visibleFlights=globeFlights.filter(f=>
-    f.end.getTime()>now-6*60*60*1000
-  );
-
-  const airports=new Map();
-  const arcs=[];
-  const planes=[];
-
-  let focusFlight=null;
-  let focusOrigin=null;
-  let focusDestination=null;
-
+  // Find only a flight that is actually in progress.
   const activeFlight=globeFlights.find(f=>
     f.start.getTime()<=now &&
     f.end.getTime()>now
   );
 
-  const nextFlight=activeFlight || globeFlights.find(f=>
-    f.start.getTime()>now
-  );
+  const airports=[];
+  const arcs=[];
+  const planes=[];
 
-  if (nextFlight) {
-    focusOrigin=airportDB[nextFlight.origin];
-    focusDestination=airportDB[nextFlight.destination];
-
-    if (focusOrigin && focusDestination) {
-      focusFlight=nextFlight;
-    }
-  }
-
-  for (const flight of visibleFlights) {
-    const origin=airportDB[flight.origin];
-    const destination=airportDB[flight.destination];
-
-    if (!origin || !destination ||
-        !Number.isFinite(origin.lat) ||
-        !Number.isFinite(origin.lng) ||
-        !Number.isFinite(destination.lat) ||
-        !Number.isFinite(destination.lng)) {
-      continue;
-    }
-
-    airports.set(flight.origin,{
-      code:flight.origin,
-      lat:origin.lat,
-      lng:origin.lng
-    });
-
-    airports.set(flight.destination,{
-      code:flight.destination,
-      lat:destination.lat,
-      lng:destination.lng
-    });
-
-    const active=
-      flight.start.getTime()<=now &&
-      flight.end.getTime()>now;
-
-    arcs.push({
-      startLat:origin.lat,
-      startLng:origin.lng,
-      endLat:destination.lat,
-      endLng:destination.lng,
-      color:active
-        ? ["#4bd7e8","#d8b66b"]
-        : ["rgba(75,215,232,0.65)","rgba(75,215,232,0.2)"],
-      altitude:0.18
-    });
-
-    if (active) {
-      const fraction=
-        (now-flight.start.getTime())/
-        (flight.end.getTime()-flight.start.getTime());
-
-      const position=interpolatePosition(
-        origin.lat,
-        origin.lng,
-        destination.lat,
-        destination.lng,
-        fraction
-      );
-
-      // Bearing from current aircraft position to destination.
-      const heading=calculateBearing(
-        position.lat,
-        position.lng,
-        destination.lat,
-        destination.lng
-      );
-
-      const daylight=isDaylight(
-        position.lat,
-        position.lng,
-        currentDate
-      );
-
-      planes.push({
-        number:flight.number,
-        origin:flight.origin,
-        destination:flight.destination,
-        lat:position.lat,
-        lng:position.lng,
-        heading,
-        daylight
-      });
-    }
-  }
-
-  // Always display Dubai.
-  const dubai=airportDB.DXB;
-
-  if (dubai &&
-      Number.isFinite(dubai.lat) &&
-      Number.isFinite(dubai.lng)) {
-    airports.set("DXB",{
-      code:"DXB",
-      lat:dubai.lat,
-      lng:dubai.lng
-    });
-  }
-
-  const airportList=[...airports.values()];
-
-  // Update the night side of the Earth.
+  // Update night side regardless of flight status.
   globeInstance.polygonsData(
     createNightPolygon(currentDate)
   );
 
+  if (!activeFlight) {
+    globeInstance
+      .pointsData([])
+      .labelsData([])
+      .arcsData([])
+      .htmlElementsData([]);
+
+    globeFocusKey=null;
+
+    const subtitle=$("#globeSubtitle");
+
+    if (subtitle) {
+      subtitle.textContent="NO CURRENT FLIGHT";
+    }
+
+    return;
+  }
+
+  const origin=airportDB[activeFlight.origin];
+  const destination=airportDB[activeFlight.destination];
+
+  if (!origin || !destination ||
+      !Number.isFinite(origin.lat) ||
+      !Number.isFinite(origin.lng) ||
+      !Number.isFinite(destination.lat) ||
+      !Number.isFinite(destination.lng)) {
+
+    globeInstance
+      .pointsData([])
+      .labelsData([])
+      .arcsData([])
+      .htmlElementsData([]);
+
+    const subtitle=$("#globeSubtitle");
+
+    if (subtitle) {
+      subtitle.textContent="AIRPORT DATA UNAVAILABLE";
+    }
+
+    return;
+  }
+
+  // Only departure and arrival airports.
+  airports.push({
+    code:activeFlight.origin,
+    lat:origin.lat,
+    lng:origin.lng
+  });
+
+  airports.push({
+    code:activeFlight.destination,
+    lat:destination.lat,
+    lng:destination.lng
+  });
+
+  // One static route only.
+  arcs.push({
+    startLat:origin.lat,
+    startLng:origin.lng,
+    endLat:destination.lat,
+    endLng:destination.lng
+  });
+
+  // Estimated aircraft position along the great circle.
+  const fraction=
+    (now-activeFlight.start.getTime())/
+    (activeFlight.end.getTime()-activeFlight.start.getTime());
+
+  const position=interpolatePosition(
+    origin.lat,
+    origin.lng,
+    destination.lat,
+    destination.lng,
+    fraction
+  );
+
+  // Heading from estimated aircraft position to destination.
+  const heading=calculateBearing(
+    position.lat,
+    position.lng,
+    destination.lat,
+    destination.lng
+  );
+
+  const daylight=isDaylight(
+    position.lat,
+    position.lng,
+    currentDate
+  );
+
+  planes.push({
+    number:activeFlight.number,
+    origin:activeFlight.origin,
+    destination:activeFlight.destination,
+    lat:position.lat,
+    lng:position.lng,
+    heading,
+    daylight
+  });
+
   globeInstance
-    .pointsData(airportList)
-    .labelsData(airportList)
+    .pointsData(airports)
+    .labelsData(airports)
     .arcsData(arcs)
     .htmlElementsData(planes);
 
-  // Focus automatically when the flight changes.
-  if (focusFlight) {
-    focusOnFlight(
-      focusFlight,
-      focusOrigin,
-      focusDestination
-    );
-  }
+  // Focus only when the current flight changes.
+  focusOnFlight(activeFlight,origin,destination);
 
   const subtitle=$("#globeSubtitle");
 
   if (subtitle) {
-    if (planes.length) {
-      const plane=planes[0];
-
-      subtitle.textContent=
-        `${plane.number} · ${plane.origin} → ${plane.destination} · `+
-        (plane.daylight?"DAY":"NIGHT");
-    } else if (focusFlight) {
-      subtitle.textContent=
-        `${focusFlight.number} · ${focusFlight.origin} → ${focusFlight.destination} · À VENIR`;
-    } else {
-      subtitle.textContent=
-        `${airportList.length} aéroport(s) · routes programmées`;
-    }
+    subtitle.textContent=
+      `${activeFlight.number} · ${activeFlight.origin} → ${activeFlight.destination} · `+
+      (daylight?"DAY":"NIGHT");
   }
 }
 
@@ -1001,7 +1054,7 @@ function renderGlobe(flights) {
     clearInterval(globeUpdateInterval);
   }
 
-  // Refresh aircraft position and solar terminator every 30 seconds.
+  // Update estimated position and day/night every 30 seconds.
   globeUpdateInterval=setInterval(updateGlobe,30000);
 
   requestAnimationFrame(()=>{
@@ -1068,11 +1121,8 @@ function hotelPreparationHTML(flight,dateOpts,timeOpts) {
 
   return `
     <section class="card preparation">
-
       <div class="label">HOTEL PREPARATION</div>
-
       <div class="grid">
-
         <div>
           <div class="small">WAKE-UP CALL</div>
           ${timeDisplay(wakeUp)}
@@ -1081,7 +1131,6 @@ function hotelPreparationHTML(flight,dateOpts,timeOpts) {
           </div>
           ${dubaiDisplay(wakeUp)}
         </div>
-
         <div>
           <div class="small">PICK-UP HOTEL</div>
           ${timeDisplay(hotelPickup)}
@@ -1090,7 +1139,6 @@ function hotelPreparationHTML(flight,dateOpts,timeOpts) {
           </div>
           ${dubaiDisplay(hotelPickup)}
         </div>
-
       </div>
     </section>
   `;
@@ -1168,38 +1216,27 @@ function render(flights) {
   const returnHTML=ret
     ? `
       <section class="card return">
-
         <div class="label">RETURN TO DUBAI</div>
-
         <div class="flightno">${ret.number}</div>
-
         <div class="route">${ret.origin} → DXB</div>
-
         <div class="divider"></div>
-
         <div class="grid">
-
           <div>
             <div class="small">DÉPART · ${ret.origin}</div>
             <b>${airportTime(ret.start,ret.origin,dateOpts)}</b>
             <div><b>${airportTime(ret.start,ret.origin,timeOpts)}</b></div>
-
             <div class="small" style="color:#48d9ff;margin-top:8px">
               HEURE À DUBAI
             </div>
             <b>${airportTime(ret.start,"DXB",timeOpts)}</b>
           </div>
-
           <div>
             <div class="small">ARRIVÉE À DUBAI</div>
             <b>${airportTime(ret.end,"DXB",dateOpts)}</b>
             <div><b>${airportTime(ret.end,"DXB",timeOpts)}</b></div>
           </div>
-
         </div>
-
       </section>
-
       ${ret.origin !== "DXB"
         ? hotelPreparationHTML(ret,dateOpts,timeOpts)
         : ""}
@@ -1260,7 +1297,6 @@ function render(flights) {
           <div class="small">DÉPART · ${next.origin}</div>
           <b>${airportTime(next.start,next.origin,dateOpts)}</b>
           <div><b>${airportTime(next.start,next.origin,timeOpts)}</b></div>
-
           <div class="small" style="color:#48d9ff;margin-top:8px">
             HEURE À DUBAI
           </div>
@@ -1271,7 +1307,6 @@ function render(flights) {
           <div class="small">ARRIVÉE · ${next.destination}</div>
           <b>${airportTime(next.end,next.destination,dateOpts)}</b>
           <div><b>${airportTime(next.end,next.destination,timeOpts)}</b></div>
-
           <div class="small" style="color:#48d9ff;margin-top:8px">
             HEURE À DUBAI
           </div>
@@ -1318,7 +1353,6 @@ function render(flights) {
             color:#4bd7e8;
             font-size:15px;
           ">0%</b>
-
           <span class="small">SCHEDULED PROGRESS</span>
         </div>
 
@@ -1340,23 +1374,17 @@ function render(flights) {
     </section>
 
     <section class="card preparation">
-
       <div class="label">PREPARATION</div>
-
       <div class="grid">
-
         <div>
           <div class="small">LEAVE HOME</div>
           <b>${airportTime(leave,next.origin,timeOpts)}</b>
         </div>
-
         <div>
           <div class="small">BRIEFING / PICK-UP</div>
           <b>${airportTime(brief,next.origin,timeOpts)}</b>
         </div>
-
       </div>
-
     </section>
 
     ${next.origin !== "DXB"
