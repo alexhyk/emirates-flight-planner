@@ -1,15 +1,35 @@
 
+// =====================================================
+// EMIRATES FLIGHT PLANNER
+// Private Supabase Sync · Admin / Viewer
+// Original flight extraction and display logic preserved
+// =====================================================
+
 const $ = s => document.querySelector(s);
+
+const SUPABASE_URL = "https://qafsdhfbffwykihimvre.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ypiGPVqDQM6FLytSDjJFVw_rQr2GACO";
+const ROSTER_ID = "be975ddc-bdcf-4696-b094-c414ae7b7846";
 
 const airportUrl = "https://cdn.jsdelivr.net/gh/mwgg/Airports@master/airports.json";
 const STORAGE_KEY = "emirates_roster_ics_v2";
 
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 let airportDB = {};
+let currentUser = null;
+let currentRole = null;
+let airportDataReady = false;
+let handlingSession = false;
 
 const months = {
   jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
   jul:6, aug:7, sep:8, oct:9, nov:10, dec:11
 };
+
+// =====================================================
+// ICS PARSING
+// =====================================================
 
 function unescapeICS(s) {
   return s.replace(/\\n/gi,"\n")
@@ -134,6 +154,10 @@ function extractFlights(events) {
 
   return out.sort((a,b)=>a.start-b.start);
 }
+
+// =====================================================
+// TIME AND DISPLAY
+// =====================================================
 
 function fmt(d,tz,opts) {
   return new Intl.DateTimeFormat("fr-FR",{
@@ -260,71 +284,285 @@ function render(flights) {
     </section>`;
 }
 
-function saveRoster(raw,flights) {
-  if (!flights.length) {
-    throw new Error("Aucun vol reconnu. Sauvegarde annulée.");
-  }
+// =====================================================
+// LOCAL CACHE
+// =====================================================
 
+function saveLocal(raw) {
   localStorage.setItem(STORAGE_KEY,raw);
 
-  const check=localStorage.getItem(STORAGE_KEY);
-
-  if (check!==raw) {
-    throw new Error("La vérification de sauvegarde a échoué.");
+  if (localStorage.getItem(STORAGE_KEY)!==raw) {
+    throw new Error("La vérification de sauvegarde locale a échoué.");
   }
 }
 
-function loadSavedRoster() {
-  const saved=localStorage.getItem(STORAGE_KEY);
+function getLocalRoster() {
+  return localStorage.getItem(STORAGE_KEY);
+}
 
-  if (!saved) {
-    $("#status").textContent=
-      "Aucun calendrier sauvegardé. Importe ton fichier .ics.";
-    return;
-  }
+function displayRawRoster(raw) {
+  if (!raw || !airportDataReady) return false;
 
-  const flights=extractFlights(parseICS(saved));
+  const flights=extractFlights(parseICS(raw));
 
-  if (!flights.length) {
-    $("#status").textContent=
-      "Calendrier sauvegardé, mais aucun vol reconnu. Réimporte le fichier .ics.";
-    return;
-  }
+  if (!flights.length) return false;
 
   render(flights);
-
-  $("#status").textContent=
-    `${flights.length} secteur(s) reconnu(s). Calendrier restauré automatiquement.`;
+  return flights.length;
 }
 
-async function load() {
+// =====================================================
+// AIRPORT DATABASE
+// =====================================================
+
+async function loadAirports() {
   $("#status").textContent="Chargement des fuseaux horaires…";
 
+  const r=await fetch(airportUrl);
+
+  if (!r.ok) throw new Error("Impossible de charger les aéroports.");
+
+  const data=await r.json();
+
+  for (const [k,v] of Object.entries(data)) {
+    if (v.iata && v.tz) {
+      airportDB[v.iata.toUpperCase()]={tz:v.tz};
+    }
+  }
+
+  airportDataReady=true;
+}
+
+// =====================================================
+// AUTHENTICATION
+// =====================================================
+
+function showLogin(message) {
+  $("#loginArea").style.display="block";
+  $("#appArea").style.display="none";
+  $("#accountRole").textContent="PRIVATE";
+
+  if (message) $("#status").textContent=message;
+}
+
+function showApp(role) {
+  $("#loginArea").style.display="none";
+  $("#appArea").style.display="block";
+  $("#accountRole").textContent=
+    role==="admin"?"ADMIN":"VIEWER";
+
+  $("#adminActions").style.display=
+    role==="admin"?"flex":"none";
+}
+
+async function login(email,password) {
+  $("#loginButton").disabled=true;
+  $("#status").textContent="Connexion sécurisée…";
+
   try {
-    const r=await fetch(airportUrl);
+    const {error}=await sb.auth.signInWithPassword({
+      email,
+      password
+    });
 
-    if (!r.ok) throw Error("airport data");
+    if (error) throw error;
 
-    const data=await r.json();
+  } catch(err) {
+    $("#status").textContent=
+      "Connexion impossible : "+err.message;
+  } finally {
+    $("#loginButton").disabled=false;
+  }
+}
 
-    for (const [k,v] of Object.entries(data)) {
-      if (v.iata && v.tz) {
-        airportDB[v.iata.toUpperCase()]={tz:v.tz};
+async function logout() {
+  $("#status").textContent="Déconnexion…";
+
+  const {error}=await sb.auth.signOut();
+
+  if (error) {
+    $("#status").textContent="Erreur : "+error.message;
+    return;
+  }
+
+  currentUser=null;
+  currentRole=null;
+  showLogin("Déconnecté.");
+}
+
+// =====================================================
+// PRIVATE ROSTER ACCESS
+// =====================================================
+
+async function getUserRole(userId) {
+  const {data,error}=await sb
+    .from("roster_access")
+    .select("role")
+    .eq("roster_id",ROSTER_ID)
+    .eq("user_id",userId)
+    .single();
+
+  if (error) throw error;
+
+  return data.role;
+}
+
+async function fetchRemoteRoster() {
+  const {data,error}=await sb
+    .from("rosters")
+    .select("payload,updated_at")
+    .eq("id",ROSTER_ID)
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+async function saveRemoteRoster(raw) {
+  const {error}=await sb
+    .from("rosters")
+    .update({
+      payload:{ics:raw},
+      updated_at:new Date().toISOString()
+    })
+    .eq("id",ROSTER_ID);
+
+  if (error) throw error;
+}
+
+async function clearRemoteRoster() {
+  const {error}=await sb
+    .from("rosters")
+    .update({
+      payload:{ics:""},
+      updated_at:new Date().toISOString()
+    })
+    .eq("id",ROSTER_ID);
+
+  if (error) throw error;
+}
+
+// =====================================================
+// LOAD SHARED ROSTER
+// =====================================================
+
+async function loadSharedRoster() {
+  if (!currentUser) return;
+
+  $("#status").textContent="Chargement du calendrier privé…";
+
+  try {
+    const remote=await fetchRemoteRoster();
+    const raw=remote.payload?.ics||"";
+
+    if (raw) {
+      const count=displayRawRoster(raw);
+
+      if (!count) {
+        $("#status").textContent=
+          "Le calendrier synchronisé ne contient aucun vol reconnu.";
+        return;
+      }
+
+      saveLocal(raw);
+
+      $("#status").textContent=
+        `${count} secteur(s) reconnu(s). Calendrier synchronisé depuis Supabase.`;
+
+      return;
+    }
+
+    // No shared roster yet: use local cache only for the administrator.
+    if (currentRole==="admin") {
+      const local=getLocalRoster();
+
+      if (local && displayRawRoster(local)) {
+        $("#status").textContent=
+          "Calendrier local affiché. Importe à nouveau ton fichier .ics pour le synchroniser avec Camille.";
+        return;
       }
     }
 
-    loadSavedRoster();
+    $("#content").innerHTML=
+      '<div class="empty">Aucun calendrier partagé pour le moment. L’administrateur doit importer le fichier .ics.</div>';
 
-  } catch(e) {
     $("#status").textContent=
-      "Impossible de charger la base des aéroports. Vérifie la connexion internet.";
+      "En attente du premier calendrier partagé.";
+
+  } catch(err) {
+    $("#status").textContent=
+      "Erreur de synchronisation : "+err.message;
   }
 }
+
+// =====================================================
+// SESSION MANAGEMENT
+// =====================================================
+
+async function handleSession(session) {
+  if (handlingSession) return;
+  handlingSession=true;
+
+  try {
+    if (!session?.user) {
+      currentUser=null;
+      currentRole=null;
+      showLogin("Connecte-toi pour accéder au calendrier privé.");
+      return;
+    }
+
+    currentUser=session.user;
+
+    $("#status").textContent="Vérification des autorisations…";
+
+    let role;
+
+    try {
+      role=await getUserRole(currentUser.id);
+    } catch(err) {
+      await sb.auth.signOut();
+      currentUser=null;
+      currentRole=null;
+      showLogin("Ce compte n’a pas accès à ce calendrier.");
+      return;
+    }
+
+    if (role!=="admin" && role!=="viewer") {
+      await sb.auth.signOut();
+      currentUser=null;
+      currentRole=null;
+      showLogin("Rôle non autorisé.");
+      return;
+    }
+
+    currentRole=role;
+    showApp(role);
+
+    await loadSharedRoster();
+
+  } finally {
+    handlingSession=false;
+  }
+}
+
+// =====================================================
+// IMPORT ROSTER - ADMIN ONLY
+// =====================================================
 
 $("#ics").addEventListener("change",async e=>{
   const file=e.target.files[0];
 
   if (!file) return;
+
+  if (currentRole!=="admin") {
+    $("#status").textContent=
+      "Seul le compte administrateur peut importer un calendrier.";
+    e.target.value="";
+    return;
+  }
+
+  $("#status").textContent="Lecture du fichier calendrier…";
 
   try {
     const raw=await file.text();
@@ -336,30 +574,110 @@ $("#ics").addEventListener("change",async e=>{
       return;
     }
 
-    saveRoster(raw,flights);
+    // Save locally first, then synchronize privately.
+    saveLocal(raw);
     render(flights);
 
+    $("#status").textContent="Synchronisation avec Supabase…";
+
+    await saveRemoteRoster(raw);
+
     $("#status").textContent=
-      `${flights.length} secteur(s) reconnu(s). Calendrier sauvegardé sur cet appareil.`;
+      `${flights.length} secteur(s) reconnu(s). Calendrier synchronisé avec succès.`;
 
   } catch(err) {
     $("#status").textContent=
-      "Erreur de sauvegarde : "+err.message;
+      "Erreur : "+err.message+
+      ". Vérifie la connexion et les autorisations.";
+  } finally {
+    e.target.value="";
   }
 });
 
-$("#clear").addEventListener("click",()=>{
-  localStorage.removeItem(STORAGE_KEY);
-  $("#ics").value="";
+// =====================================================
+// CLEAR ROSTER - ADMIN ONLY
+// =====================================================
 
-  $("#content").innerHTML=
-    '<div class="empty">Calendrier effacé. Importe un fichier .ics pour recommencer.</div>';
+$("#clear").addEventListener("click",async()=>{
+  if (currentRole!=="admin") return;
 
-  $("#status").textContent=
-    "Aucune donnée de roster conservée.";
+  const confirmed=confirm(
+    "Effacer le calendrier partagé pour tous les utilisateurs ?"
+  );
+
+  if (!confirmed) return;
+
+  $("#status").textContent="Effacement du calendrier partagé…";
+
+  try {
+    await clearRemoteRoster();
+
+    localStorage.removeItem(STORAGE_KEY);
+
+    $("#content").innerHTML=
+      '<div class="empty">Calendrier effacé. Importe un nouveau fichier .ics pour recommencer.</div>';
+
+    $("#status").textContent=
+      "Calendrier partagé effacé.";
+
+  } catch(err) {
+    $("#status").textContent=
+      "Impossible d’effacer le calendrier : "+err.message;
+  }
 });
 
-load();
+// =====================================================
+// REFRESH AND LOGOUT
+// =====================================================
+
+$("#refresh").addEventListener("click",async()=>{
+  await loadSharedRoster();
+});
+
+$("#logout").addEventListener("click",logout);
+
+$("#loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+
+  const email=$("#email").value.trim();
+  const password=$("#password").value;
+
+  await login(email,password);
+});
+
+// =====================================================
+// INITIALIZATION
+// =====================================================
+
+async function init() {
+  showLogin("Initialisation de l’application…");
+
+  try {
+    await loadAirports();
+  } catch(err) {
+    $("#status").textContent=
+      "Impossible de charger la base des aéroports. Vérifie ta connexion internet.";
+    return;
+  }
+
+  const {data,error}=await sb.auth.getSession();
+
+  if (error) {
+    showLogin("Impossible de vérifier la session : "+error.message);
+    return;
+  }
+
+  await handleSession(data.session);
+
+  sb.auth.onAuthStateChange((event,session)=>{
+    if (event==="SIGNED_IN" || event==="SIGNED_OUT" ||
+        event==="TOKEN_REFRESHED" || event==="INITIAL_SESSION") {
+      setTimeout(()=>handleSession(session),0);
+    }
+  });
+}
+
+init();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(()=>{});
