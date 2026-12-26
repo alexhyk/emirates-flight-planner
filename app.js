@@ -541,6 +541,13 @@ async function handleSession(session) {
 
   try {
     if (!session?.user) {
+      if (rosterChannel) {
+
+  sb.removeChannel(rosterChannel);
+
+  rosterChannel = null;
+
+}
       currentUser=null;
       currentRole=null;
       showLogin("Connecte-toi pour accéder au calendrier privé.");
