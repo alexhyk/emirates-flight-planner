@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="fr">
 <head>
@@ -202,38 +203,38 @@ input[type=email],input[type=password] {
   justify-content:flex-end;
   gap:10px;
   margin-left:auto;
-  min-width:0;
+  min-width:150px;
 }
 
 .weather-item {
   display:flex;
   align-items:center;
-  gap:5px;
+  gap:7px;
   color:#dceaf5;
-  font-size:12px;
+  font-size:13px;
   white-space:nowrap;
 }
 
 .weather-icon {
-  font-size:20px;
+  font-size:29px;
   line-height:1;
 }
 
 .weather-temp {
   color:#fff;
-  font-size:14px;
-  font-weight:750;
+  font-size:25px;
+  font-weight:800;
 }
 
 .weather-detail {
   color:var(--muted);
-  font-size:10px;
-  margin-top:2px;
+  font-size:12px;
+  margin-top:3px;
 }
 
 .weather-loading {
   color:var(--muted);
-  font-size:11px;
+  font-size:13px;
 }
 
 /* =========================================
@@ -315,14 +316,23 @@ input[type=email],input[type=password] {
 
   .flight-weather {
     gap:8px;
+    min-width:140px;
   }
 
   .weather-item {
-    font-size:11px;
+    font-size:12px;
   }
 
   .weather-icon {
-    font-size:18px;
+    font-size:26px;
+  }
+
+  .weather-temp {
+    font-size:23px;
+  }
+
+  .weather-detail {
+    font-size:11px;
   }
 }
 </style>
@@ -436,7 +446,7 @@ input[type=email],input[type=password] {
 
 <script src="https://unpkg.com/globe.gl"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 
 </body>
 </html>
