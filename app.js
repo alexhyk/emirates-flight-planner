@@ -2,7 +2,7 @@
 // =====================================================
 // EMIRATES FLIGHT PLANNER
 // Private Supabase Sync · Admin / Viewer
-// Apple Weather inspired flight display
+// Hotel Preparation · Dubai Time Conversion
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -178,7 +178,80 @@ function flightRadarLink(number) {
     encodeURIComponent(number.toLowerCase());
 }
 
+// =====================================================
+// HOTEL PREPARATION
+// =====================================================
+
+function hotelPreparationHTML(flight,dateOpts,timeOpts) {
+
+  // Wake-up call: 3 hours before departure
+  const wakeUp = new Date(
+    flight.start - 180*60000
+  );
+
+  // Hotel pick-up: 2 hours before departure
+  const hotelPickup = new Date(
+    flight.start - 120*60000
+  );
+
+  function timeDisplay(date) {
+    return `
+      <div>
+        <b>${airportTime(date,flight.origin,timeOpts)}</b>
+        <div class="small">
+          ${airportTime(date,flight.origin,dateOpts)}
+        </div>
+      </div>
+    `;
+  }
+
+  function dubaiDisplay(date) {
+    return `
+      <div>
+        <b>${airportTime(date,"DXB",timeOpts)}</b>
+        <div class="small">
+          ${airportTime(date,"DXB",dateOpts)}
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <section class="card preparation">
+
+      <div class="label">HOTEL PREPARATION</div>
+
+      <div class="grid">
+
+        <div>
+          <div class="small">WAKE-UP CALL</div>
+          ${timeDisplay(wakeUp)}
+          <div class="small" style="color:#48d9ff;margin-top:8px">
+            HEURE À DUBAI
+          </div>
+          ${dubaiDisplay(wakeUp)}
+        </div>
+
+        <div>
+          <div class="small">PICK-UP HOTEL</div>
+          ${timeDisplay(hotelPickup)}
+          <div class="small" style="color:#48d9ff;margin-top:8px">
+            HEURE À DUBAI
+          </div>
+          ${dubaiDisplay(hotelPickup)}
+        </div>
+
+      </div>
+    </section>
+  `;
+}
+
+// =====================================================
+// RENDER FLIGHTS
+// =====================================================
+
 function render(flights) {
+
   const now=new Date();
 
   const active=flights.find(
@@ -233,31 +306,67 @@ function render(flights) {
 
   const radarURL=flightRadarLink(next.number);
 
+  // ===================================================
+  // RETURN TO DUBAI
+  // ===================================================
+
   const returnHTML=ret
-    ? `<section class="card return">
+    ? `
+      <section class="card return">
+
         <div class="label">RETURN TO DUBAI</div>
+
         <div class="flightno">${ret.number}</div>
+
         <div class="route">${ret.origin} → DXB</div>
+
         <div class="divider"></div>
+
         <div class="grid">
+
+          <div>
+            <div class="small">DÉPART · ${ret.origin}</div>
+            <b>${airportTime(ret.start,ret.origin,dateOpts)}</b>
+            <div><b>${airportTime(ret.start,ret.origin,timeOpts)}</b></div>
+
+            <div class="small" style="color:#48d9ff;margin-top:8px">
+              HEURE À DUBAI
+            </div>
+            <b>${airportTime(ret.start,"DXB",timeOpts)}</b>
+          </div>
+
           <div>
             <div class="small">ARRIVÉE À DUBAI</div>
             <b>${airportTime(ret.end,"DXB",dateOpts)}</b>
+            <div><b>${airportTime(ret.end,"DXB",timeOpts)}</b></div>
           </div>
-          <div>
-            <div class="small">HEURE LOCALE</div>
-            <b>${airportTime(ret.end,"DXB",timeOpts)}</b>
-          </div>
+
         </div>
-      </section>`
-    : `<section class="card return">
+
+      </section>
+
+      ${hotelPreparationHTML(ret,dateOpts,timeOpts)}
+    `
+    : `
+      <section class="card return">
         <div class="label">RETURN TO DUBAI</div>
-        <div class="meta">Aucun retour DXB correspondant trouvé dans les événements importés.</div>
-      </section>`;
+        <div class="meta">
+          Aucun retour DXB correspondant trouvé dans les événements importés.
+        </div>
+      </section>
+    `;
+
+  // ===================================================
+  // MAIN FLIGHT
+  // ===================================================
 
   content.innerHTML=`
+
     <section class="card">
-      <div class="label">${active?"CURRENT FLIGHT":"NEXT FLIGHT"}</div>
+
+      <div class="label">
+        ${active?"CURRENT FLIGHT":"NEXT FLIGHT"}
+      </div>
 
       <a
         class="flightno"
@@ -274,18 +383,24 @@ function render(flights) {
           border-bottom:1px dashed #48d9ff;
           padding-bottom:3px;
         "
-      >${next.number}<span style="
-        font-size:0.48em;
-        color:#48d9ff;
-        vertical-align:middle;
-        margin-left:8px;
-      ">↗</span></a>
+      >
+        ${next.number}
+        <span style="
+          font-size:0.48em;
+          color:#48d9ff;
+          vertical-align:middle;
+          margin-left:8px;
+        ">↗</span>
+      </a>
 
-      <div class="route">${next.origin} → ${next.destination}</div>
+      <div class="route">
+        ${next.origin} → ${next.destination}
+      </div>
 
       <div class="divider"></div>
 
       <div class="grid">
+
         <div>
           <div class="small">DÉPART · ${next.origin}</div>
           <b>${airportTime(next.start,next.origin,dateOpts)}</b>
@@ -307,17 +422,29 @@ function render(flights) {
           </div>
           <b>${airportTime(next.end,"DXB",timeOpts)}</b>
         </div>
+
       </div>
 
       <div class="divider"></div>
 
-      <div class="small">${active?"VOL EN COURS":"DÉPART DANS"}</div>
-      <div class="route">${active?"En cours":count}</div>
+      <div class="small">
+        ${active?"VOL EN COURS":"DÉPART DANS"}
+      </div>
+
+      <div class="route">
+        ${active?"En cours":count}
+      </div>
+
     </section>
 
+    <!-- EXISTING PREPARATION BLOCK -->
+
     <section class="card preparation">
+
       <div class="label">PREPARATION</div>
+
       <div class="grid">
+
         <div>
           <div class="small">LEAVE HOME</div>
           <b>${airportTime(leave,next.origin,timeOpts)}</b>
@@ -327,10 +454,19 @@ function render(flights) {
           <div class="small">BRIEFING / PICK-UP</div>
           <b>${airportTime(brief,next.origin,timeOpts)}</b>
         </div>
+
       </div>
+
     </section>
 
+    <!-- NEW HOTEL PREPARATION BLOCK -->
+
+    ${hotelPreparationHTML(next,dateOpts,timeOpts)}
+
+    <!-- RETURN FLIGHT -->
+
     ${returnHTML}
+
   `;
 }
 
@@ -776,3 +912,4 @@ init();
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(()=>{});
 }
+
