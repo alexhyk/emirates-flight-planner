@@ -18,7 +18,9 @@
   --cyan:#4bd7e8;
   --muted:#9bb0c5;
 }
+
 * {box-sizing:border-box}
+
 body {
   margin:0;
   background:linear-gradient(150deg,#071426,#102944);
@@ -26,41 +28,171 @@ body {
   font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   min-height:100vh;
 }
-main {max-width:760px;margin:auto;padding:28px 18px 50px}
-.brand {letter-spacing:.18em;color:var(--gold);font-size:12px;font-weight:700}
-.top {display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
-.pill {border:1px solid var(--line);border-radius:30px;padding:7px 11px;color:var(--muted);font-size:12px}
-h1 {font-size:28px;margin:8px 0 4px}
-.sub {color:var(--muted);font-size:14px;margin-bottom:22px}
-.card {background:linear-gradient(145deg,#102943,#0b1c31);border:1px solid var(--line);border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 12px 30px #0003}
-.label {font-size:11px;letter-spacing:.16em;color:var(--muted);font-weight:700}
-.flightno {font-size:34px;color:var(--cyan);font-weight:750;margin:8px 0}
-.route {font-size:21px;font-weight:650}
-.meta {color:var(--muted);font-size:14px;margin-top:8px}
-.divider {height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);margin:18px 0}
-.return .flightno {color:var(--gold)}
-.return .divider {background:linear-gradient(90deg,transparent,var(--gold),transparent)}
-.grid {display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.small {font-size:13px;color:var(--muted)}
-button,.filelabel {
-  display:inline-block;background:var(--gold);color:#071426;
-  border:0;border-radius:12px;padding:12px 16px;
-  font-weight:700;font-size:14px;cursor:pointer;
+
+main {
+  max-width:760px;
+  margin:auto;
+  padding:28px 18px 50px;
 }
-input[type=file] {display:none}
+
+.brand {
+  letter-spacing:.18em;
+  color:var(--gold);
+  font-size:12px;
+  font-weight:700;
+}
+
+.top {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:24px;
+}
+
+.pill {
+  border:1px solid var(--line);
+  border-radius:30px;
+  padding:7px 11px;
+  color:var(--muted);
+  font-size:12px;
+}
+
+h1 {
+  font-size:28px;
+  margin:8px 0 4px;
+}
+
+.sub {
+  color:var(--muted);
+  font-size:14px;
+  margin-bottom:22px;
+}
+
+.card {
+  background:linear-gradient(145deg,#102943,#0b1c31);
+  border:1px solid var(--line);
+  border-radius:20px;
+  padding:20px;
+  margin:14px 0;
+  box-shadow:0 12px 30px #0003;
+}
+
+.label {
+  font-size:11px;
+  letter-spacing:.16em;
+  color:var(--muted);
+  font-weight:700;
+}
+
+.flightno {
+  font-size:34px;
+  color:var(--cyan);
+  font-weight:750;
+  margin:8px 0;
+}
+
+.route {
+  font-size:21px;
+  font-weight:650;
+}
+
+.meta {
+  color:var(--muted);
+  font-size:14px;
+  margin-top:8px;
+}
+
+.divider {
+  height:1px;
+  background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+  margin:18px 0;
+}
+
+.return .flightno {
+  color:var(--gold);
+}
+
+.return .divider {
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+.small {
+  font-size:13px;
+  color:var(--muted);
+}
+
+button,.filelabel {
+  display:inline-block;
+  background:var(--gold);
+  color:#071426;
+  border:0;
+  border-radius:12px;
+  padding:12px 16px;
+  font-weight:700;
+  font-size:14px;
+  cursor:pointer;
+}
+
+input[type=file] {
+  display:none;
+}
+
 input[type=email],input[type=password] {
-  width:100%;background:#071426;border:1px solid var(--line);
-  border-radius:12px;padding:14px;color:white;font-size:16px;
+  width:100%;
+  background:#071426;
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:14px;
+  color:white;
+  font-size:16px;
   margin:8px 0 14px;
 }
-.actions {display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.secondary {background:transparent;color:#eaf2fa;border:1px solid var(--line)}
-.empty {padding:18px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);line-height:1.5}
-.status {font-size:12px;color:var(--muted);margin-top:14px}
-#appArea,#loginArea {display:none}
 
-/* Globe 3D */
-#globeSection {overflow:hidden}
+.actions {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:18px;
+}
+
+.secondary {
+  background:transparent;
+  color:#eaf2fa;
+  border:1px solid var(--line);
+}
+
+.empty {
+  padding:18px;
+  border:1px dashed var(--line);
+  border-radius:14px;
+  color:var(--muted);
+  line-height:1.5;
+}
+
+.status {
+  font-size:12px;
+  color:var(--muted);
+  margin-top:14px;
+}
+
+#appArea,#loginArea {
+  display:none;
+}
+
+/* =========================================
+   INTERACTIVE 3D GLOBE
+========================================= */
+
+#globeSection {
+  overflow:hidden;
+}
+
 .globe-heading {
   display:flex;
   justify-content:space-between;
@@ -68,16 +200,19 @@ input[type=email],input[type=password] {
   gap:10px;
   margin-bottom:12px;
 }
+
 .globe-title {
   color:var(--gold);
   font-size:16px;
   font-weight:700;
 }
+
 .globe-subtitle {
   color:var(--muted);
   font-size:12px;
   margin-top:5px;
 }
+
 #globeViz {
   width:100%;
   height:390px;
@@ -86,10 +221,12 @@ input[type=email],input[type=password] {
   border-radius:16px;
   background:radial-gradient(circle at center,#102b46,#061222 72%);
 }
+
 #globeViz canvas {
   display:block;
   max-width:100%;
 }
+
 .globe-footer {
   color:var(--muted);
   font-size:11px;
@@ -98,17 +235,33 @@ input[type=email],input[type=password] {
 }
 
 @media(max-width:480px) {
-  main {padding:22px 14px}
-  .grid {grid-template-columns:1fr 1fr}
-  .card {padding:17px}
-  .route {font-size:18px}
-  #globeViz {height:340px}
+  main {
+    padding:22px 14px;
+  }
+
+  .grid {
+    grid-template-columns:1fr 1fr;
+  }
+
+  .card {
+    padding:17px;
+  }
+
+  .route {
+    font-size:18px;
+  }
+
+  #globeViz {
+    height:340px;
+  }
 }
 </style>
 </head>
 
 <body>
 <main>
+
+<!-- HEADER -->
 
 <div class="top">
   <div class="brand">EMIRATES · FLIGHT PLANNER</div>
@@ -118,33 +271,77 @@ input[type=email],input[type=password] {
 <h1>Your flight overview</h1>
 <div class="sub">Your private Emirates roster.</div>
 
+<!-- LOGIN -->
+
 <section id="loginArea" class="card">
+
   <div class="label">SECURE LOGIN</div>
 
   <form id="loginForm">
+
     <label for="email">Email address</label>
-    <input id="email" type="email" autocomplete="username" required>
+    <input
+      id="email"
+      type="email"
+      autocomplete="username"
+      required
+    >
 
     <label for="password">Password</label>
-    <input id="password" type="password" autocomplete="current-password" required>
+    <input
+      id="password"
+      type="password"
+      autocomplete="current-password"
+      required
+    >
 
-    <button type="submit" id="loginButton">Sign in</button>
+    <button type="submit" id="loginButton">
+      Sign in
+    </button>
+
   </form>
+
 </section>
 
+<!-- APPLICATION -->
+
 <section id="appArea">
+
+  <!-- FLIGHT CONTENT -->
+
   <section id="content">
-    <div class="empty">Chargement du calendrier…</div>
+    <div class="empty">
+      Chargement du calendrier…
+    </div>
   </section>
 
-  <!-- Globe 3D : activation à l'étape suivante -->
-  <section id="globeSection" class="card" style="display:none">
+  <!-- INTERACTIVE 3D GLOBE -->
+
+  <section
+    id="globeSection"
+    class="card"
+    style="display:none"
+  >
+
     <div class="globe-heading">
+
       <div>
-        <div class="globe-title">EMIRATES · GLOBAL ROUTES</div>
-        <div class="globe-subtitle">Interactive flight map · Dubai hub</div>
+        <div class="globe-title">
+          EMIRATES · GLOBAL ROUTES
+        </div>
+
+        <div
+          class="globe-subtitle"
+          id="globeSubtitle"
+        >
+          Dubai hub
+        </div>
       </div>
-      <div class="pill">3D GLOBE</div>
+
+      <div class="pill">
+        3D GLOBE
+      </div>
+
     </div>
 
     <div id="globeViz"></div>
@@ -152,29 +349,83 @@ input[type=email],input[type=password] {
     <div class="globe-footer">
       Scheduled routes · Estimated aircraft positions
     </div>
+
   </section>
 
-  <div class="actions" id="adminActions" style="display:none">
-    <label class="filelabel" for="ics">Importer le calendrier (.ics)</label>
-    <input id="ics" type="file" accept=".ics,text/calendar">
-    <button class="secondary" id="clear">Effacer les données</button>
+  <!-- ADMIN ACTIONS -->
+
+  <div
+    class="actions"
+    id="adminActions"
+    style="display:none"
+  >
+
+    <label
+      class="filelabel"
+      for="ics"
+    >
+      Importer le calendrier (.ics)
+    </label>
+
+    <input
+      id="ics"
+      type="file"
+      accept=".ics,text/calendar"
+    >
+
+    <button
+      class="secondary"
+      id="clear"
+    >
+      Effacer les données
+    </button>
+
   </div>
+
+  <!-- GENERAL ACTIONS -->
 
   <div class="actions">
-    <button class="secondary" id="refresh">Actualiser</button>
-    <button class="secondary" id="logout">Déconnexion</button>
+
+    <button
+      class="secondary"
+      id="refresh"
+    >
+      Actualiser
+    </button>
+
+    <button
+      class="secondary"
+      id="logout"
+    >
+      Déconnexion
+    </button>
+
   </div>
+
 </section>
 
-<div class="status" id="status">Initialisation…</div>
+<!-- STATUS -->
+
+<div
+  class="status"
+  id="status"
+>
+  Initialisation…
+</div>
 
 </main>
 
-<!-- Bibliothèque du globe 3D -->
+<!-- GLOBE 3D LIBRARY -->
+
 <script src="https://unpkg.com/globe.gl"></script>
 
+<!-- SUPABASE -->
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=7"></script>
+
+<!-- APPLICATION JAVASCRIPT -->
+
+<script src="app.js?v=8"></script>
 
 </body>
 </html>
