@@ -1,3 +1,4 @@
+
 // =====================================================
 // EMIRATES FLIGHT PLANNER
 // Private Supabase Sync · Admin / Viewer
@@ -149,9 +150,13 @@ const countryISO = {
 };
 
 function countryISOCode(airport) {
-  const country = String(airport?.country || "").trim();
+  const iso = String(airport?.isoCountry || "").trim();
 
-  if (!country) return "";
+  if (/^[A-Za-z]{2}$/.test(iso)) {
+    return iso.toLowerCase();
+  }
+
+  const country = String(airport?.country || "").trim();
 
   if (/^[A-Za-z]{2}$/.test(country)) {
     return country.toLowerCase();
@@ -465,7 +470,7 @@ async function updateFlightWeather() {
       ">${weather.temperature}°</span>
 
       <span style="
-        font-size:11px;
+        font-size:12px;
         line-height:1.3;
         color:#a9c3d8;
       ">
@@ -598,7 +603,6 @@ function initializeGlobe() {
       .pointAltitude(0.012)
       .pointRadius(0.28)
 
-      // Airport labels are now HTML elements.
       .labelsData([])
 
       .arcsData([])
@@ -612,7 +616,6 @@ function initializeGlobe() {
       .arcDashLength(1)
       .arcDashGap(0)
 
-      // Airports and aircraft share the HTML marker layer.
       .htmlElementsData([])
       .htmlLat("lat")
       .htmlLng("lng")
@@ -662,17 +665,32 @@ function createAirportMarker(d) {
   el.style.whiteSpace="nowrap";
   el.style.transform="translateY(-5px)";
 
+  const iso=countryISOCode(d);
+
   const flag=document.createElement("img");
-  const iso=countryISOCode({country:d.country});
+
+  flag.alt="";
+  flag.style.width="25px";
+  flag.style.height="17px";
+  flag.style.objectFit="cover";
+  flag.style.borderRadius="3px";
+  flag.style.boxShadow="0 1px 5px rgba(0,0,0,.8)";
 
   if (iso) {
     flag.src=`https://flagcdn.com/w40/${iso}.png`;
-    flag.alt="";
-    flag.style.width="25px";
-    flag.style.height="17px";
-    flag.style.objectFit="cover";
-    flag.style.borderRadius="3px";
-    flag.style.boxShadow="0 1px 5px rgba(0,0,0,.8)";
+
+    flag.onerror=()=>{
+      flag.style.display="none";
+
+      const fallback=document.createElement("div");
+      fallback.textContent=countryFlag(d);
+      fallback.style.fontSize="20px";
+      fallback.style.lineHeight="17px";
+
+      if (flag.parentNode) {
+        flag.parentNode.replaceChild(fallback,flag);
+      }
+    };
   } else {
     flag.style.display="none";
   }
@@ -680,7 +698,7 @@ function createAirportMarker(d) {
   const code=document.createElement("div");
 
   code.textContent=d.code;
-  code.style.fontSize="16px";
+  code.style.fontSize="13px";
   code.style.fontWeight="900";
   code.style.fontFamily="Arial, sans-serif";
   code.style.letterSpacing="2px";
@@ -925,6 +943,7 @@ function createAircraftMarker(d) {
   label.style.transform="translateX(-50%)";
   label.style.fontSize="13px";
   label.style.fontWeight="900";
+  label.style.fontFamily="Arial, sans-serif";
   label.style.letterSpacing="2px";
   label.style.color="#ffffff";
   label.style.textShadow=
@@ -1292,7 +1311,8 @@ function updateGlobe() {
     code:activeFlight.origin,
     lat:origin.lat,
     lng:origin.lng,
-    country:origin.country
+    country:origin.country,
+    isoCountry:origin.isoCountry
   });
 
   airports.push({
@@ -1300,7 +1320,8 @@ function updateGlobe() {
     code:activeFlight.destination,
     lat:destination.lat,
     lng:destination.lng,
-    country:destination.country
+    country:destination.country,
+    isoCountry:destination.isoCountry
   });
 
   arcs.push({
@@ -1802,7 +1823,8 @@ async function loadAirports() {
         tz:v.tz,
         lat:Number(v.lat),
         lng:Number(v.lon),
-        country:v.country || v.iso_country || ""
+        country:v.country || "",
+        isoCountry:v.iso_country || ""
       };
     }
   }
