@@ -4,7 +4,8 @@
 // Private Supabase Sync · Admin / Viewer
 // Hotel Preparation · Dubai Time Conversion
 // Landing Countdown · Flight Progress Bar
-// Interactive 3D Globe · Emirates Routes
+// Interactive 3D Globe · Route Zoom · Aircraft Heading
+// Real-time Solar Day / Night Indicator
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -30,6 +31,7 @@ let countdownInterval = null;
 let globeInstance = null;
 let globeFlights = [];
 let globeUpdateInterval = null;
+let globeFocusKey = null;
 
 const months = {
   jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
@@ -246,7 +248,6 @@ function startLandingCountdown() {
 // 3D GLOBE
 // =====================================================
 
-// Load the globe once.
 function initializeGlobe() {
   const container=$("#globeViz");
 
@@ -268,8 +269,9 @@ function initializeGlobe() {
 
       .backgroundColor("rgba(0,0,0,0)")
 
+      // Earth texture
       .globeImageUrl(
-        "https://unpkg.com/three-globe/example/img/earth-night.jpg"
+        "https://unpkg.com/three-globe/example/img/earth-day.jpg"
       )
 
       .bumpImageUrl(
@@ -319,32 +321,67 @@ function initializeGlobe() {
       .htmlElement(d=>{
         const el=document.createElement("div");
 
-        el.innerHTML="✈";
-        el.style.color="#ffffff";
-        el.style.fontSize="22px";
-        el.style.fontWeight="bold";
-        el.style.textShadow="0 0 10px #4bd7e8, 0 0 18px #4bd7e8";
-        el.style.cursor="pointer";
-        el.style.transform="translate(-50%,-50%)";
+        el.style.display="flex";
+        el.style.flexDirection="column";
+        el.style.alignItems="center";
         el.style.pointerEvents="none";
+        el.style.whiteSpace="nowrap";
 
-        el.title=d.number+" · "+d.origin+" → "+d.destination;
+        const plane=document.createElement("div");
+        plane.textContent="✈";
+        plane.style.color="#ffffff";
+        plane.style.fontSize="25px";
+        plane.style.fontWeight="bold";
+        plane.style.textShadow="0 0 10px #4bd7e8, 0 0 18px #4bd7e8";
+        plane.style.transform=`rotate(${d.heading}deg)`;
+        plane.style.transformOrigin="center";
+        plane.style.lineHeight="1";
+
+        const badge=document.createElement("div");
+        badge.textContent=d.daylight?"DAY":"NIGHT";
+        badge.style.marginTop="5px";
+        badge.style.padding="3px 7px";
+        badge.style.borderRadius="8px";
+        badge.style.fontSize="9px";
+        badge.style.fontWeight="800";
+        badge.style.letterSpacing="1px";
+        badge.style.color=d.daylight?"#071426":"#ffffff";
+        badge.style.background=d.daylight?"#f4d28b":"#24415d";
+        badge.style.border="1px solid "+(d.daylight?"#ffe5a5":"#4bd7e8");
+        badge.style.boxShadow="0 0 10px #0008";
+
+        const flightLabel=document.createElement("div");
+        flightLabel.textContent=d.number;
+        flightLabel.style.marginTop="3px";
+        flightLabel.style.fontSize="10px";
+        flightLabel.style.fontWeight="800";
+        flightLabel.style.color="#ffffff";
+        flightLabel.style.textShadow="0 1px 5px #000";
+
+        el.appendChild(plane);
+        el.appendChild(badge);
+        el.appendChild(flightLabel);
+
+        el.title=d.number+" · "+d.origin+" → "+d.destination+
+          " · "+(d.daylight?"DAY":"NIGHT");
 
         return el;
       });
 
-    // Start centered on Dubai.
+    // Initial view
     globeInstance.pointOfView({
       lat:25.2532,
       lng:55.3657,
       altitude:2.15
     },0);
 
-    // Gentle automatic rotation.
     const controls=globeInstance.controls();
 
-    controls.autoRotate=true;
-    controls.autoRotateSpeed=0.35;
+    // Manual zoom and rotation enabled.
+    controls.autoRotate=false;
+    controls.enableZoom=true;
+    controls.enableRotate=true;
+    controls.enablePan=false;
     controls.enableDamping=true;
 
     return true;
@@ -356,7 +393,10 @@ function initializeGlobe() {
   }
 }
 
-// Calculate a position along a great-circle route.
+// =====================================================
+// GREAT CIRCLE POSITION
+// =====================================================
+
 function interpolatePosition(startLat,startLng,endLat,endLng,fraction) {
   const f=Math.max(0,Math.min(1,fraction));
 
@@ -407,7 +447,160 @@ function interpolatePosition(startLat,startLng,endLat,endLng,fraction) {
   };
 }
 
-// Refresh globe data from the imported roster.
+// =====================================================
+// AIRCRAFT HEADING
+// =====================================================
+
+function calculateBearing(startLat,startLng,endLat,endLng) {
+  const rad=Math.PI/180;
+  const deg=180/Math.PI;
+
+  const lat1=startLat*rad;
+  const lat2=endLat*rad;
+  const deltaLng=(endLng-startLng)*rad;
+
+  const y=Math.sin(deltaLng)*Math.cos(lat2);
+
+  const x=
+    Math.cos(lat1)*Math.sin(lat2)-
+    Math.sin(lat1)*Math.cos(lat2)*Math.cos(deltaLng);
+
+  return (Math.atan2(y,x)*deg+360)%360;
+}
+
+// =====================================================
+// SUN POSITION / DAY NIGHT
+// =====================================================
+
+function isDaylight(lat,lng,date=new Date()) {
+  const rad=Math.PI/180;
+
+  const jd=date.getTime()/86400000+2440587.5;
+  const t=(jd-2451545)/36525;
+
+  const meanLongitude=
+    (280.46646+t*(36000.76983+t*0.0003032))%360;
+
+  const meanAnomaly=
+    (357.52911+t*(35999.05029-0.0001537*t))*rad;
+
+  const eccentricity=
+    0.016708634-t*(0.000042037+0.0000001267*t);
+
+  const equationCenter=
+    Math.sin(meanAnomaly)*(1.914602-t*(0.004817+0.000014*t))+
+    Math.sin(2*meanAnomaly)*(0.019993-0.000101*t)+
+    Math.sin(3*meanAnomaly)*0.000289;
+
+  const trueLongitude=meanLongitude+equationCenter;
+
+  const omega=125.04-1934.136*t;
+
+  const apparentLongitude=
+    trueLongitude-0.00569-0.00478*Math.sin(omega*rad);
+
+  const obliquity=
+    23.439291-0.0130042*t+
+    0.00256*Math.cos(omega*rad);
+
+  const obliquityRad=obliquity*rad;
+  const lambda=apparentLongitude*rad;
+
+  const declination=Math.asin(
+    Math.sin(obliquityRad)*Math.sin(lambda)
+  );
+
+  const rightAscension=Math.atan2(
+    Math.cos(obliquityRad)*Math.sin(lambda),
+    Math.cos(lambda)
+  );
+
+  const utcHours=
+    date.getUTCHours()+
+    date.getUTCMinutes()/60+
+    date.getUTCSeconds()/3600;
+
+  const gmst=(
+    280.46061837+
+    360.98564736629*(jd-2451545)+
+    0.000387933*t*t-
+    t*t*t/38710000
+  )%360;
+
+  const hourAngle=
+    ((gmst+lng-rightAscension/rad+540)%360-180)*rad;
+
+  const latitude=lat*rad;
+
+  const solarAltitude=Math.asin(
+    Math.sin(latitude)*Math.sin(declination)+
+    Math.cos(latitude)*Math.cos(declination)*Math.cos(hourAngle)
+  );
+
+  // Sun above the astronomical horizon.
+  return solarAltitude>0;
+}
+
+// =====================================================
+// ROUTE ZOOM
+// =====================================================
+
+function angularDistance(lat1,lng1,lat2,lng2) {
+  const rad=Math.PI/180;
+
+  const a=lat1*rad;
+  const b=lat2*rad;
+  const delta=(lng2-lng1)*rad;
+
+  const cosine=
+    Math.sin(a)*Math.sin(b)+
+    Math.cos(a)*Math.cos(b)*Math.cos(delta);
+
+  return Math.acos(Math.max(-1,Math.min(1,cosine)))*180/Math.PI;
+}
+
+function focusOnFlight(flight,origin,destination) {
+  if (!globeInstance || !flight || !origin || !destination) return;
+
+  const key=flight.number+"-"+flight.start.getTime();
+
+  // Do not reset the user's manual zoom every 30 seconds.
+  if (globeFocusKey===key) return;
+
+  globeFocusKey=key;
+
+  const midpoint=interpolatePosition(
+    origin.lat,
+    origin.lng,
+    destination.lat,
+    destination.lng,
+    0.5
+  );
+
+  const distance=angularDistance(
+    origin.lat,
+    origin.lng,
+    destination.lat,
+    destination.lng
+  );
+
+  // Adapt zoom to route length.
+  const altitude=Math.max(
+    0.48,
+    Math.min(1.75,0.48+distance/115)
+  );
+
+  globeInstance.pointOfView({
+    lat:midpoint.lat,
+    lng:midpoint.lng,
+    altitude
+  },1800);
+}
+
+// =====================================================
+// UPDATE GLOBE
+// =====================================================
+
 function updateGlobe() {
   if (!globeInstance) return;
 
@@ -420,6 +613,28 @@ function updateGlobe() {
   const airports=new Map();
   const arcs=[];
   const planes=[];
+
+  let focusFlight=null;
+  let focusOrigin=null;
+  let focusDestination=null;
+
+  const activeFlight=globeFlights.find(f=>
+    f.start.getTime()<=now &&
+    f.end.getTime()>now
+  );
+
+  const nextFlight=activeFlight || globeFlights.find(f=>
+    f.start.getTime()>now
+  );
+
+  if (nextFlight) {
+    focusOrigin=airportDB[nextFlight.origin];
+    focusDestination=airportDB[nextFlight.destination];
+
+    if (focusOrigin && focusDestination) {
+      focusFlight=nextFlight;
+    }
+  }
 
   for (const flight of visibleFlights) {
     const origin=airportDB[flight.origin];
@@ -473,12 +688,27 @@ function updateGlobe() {
         fraction
       );
 
+      const heading=calculateBearing(
+        position.lat,
+        position.lng,
+        destination.lat,
+        destination.lng
+      );
+
+      const daylight=isDaylight(
+        position.lat,
+        position.lng,
+        new Date(now)
+      );
+
       planes.push({
         number:flight.number,
         origin:flight.origin,
         destination:flight.destination,
         lat:position.lat,
-        lng:position.lng
+        lng:position.lng,
+        heading,
+        daylight
       });
     }
   }
@@ -504,17 +734,38 @@ function updateGlobe() {
     .arcsData(arcs)
     .htmlElementsData(planes);
 
-  const count=planes.length;
+  // Focus automatically when the flight changes.
+  if (focusFlight) {
+    focusOnFlight(
+      focusFlight,
+      focusOrigin,
+      focusDestination
+    );
+  }
+
   const subtitle=$("#globeSubtitle");
 
   if (subtitle) {
-    subtitle.textContent=count
-      ? `${count} vol(s) en cours · positions estimées`
-      : `${airportList.length} aéroport(s) · routes programmées`;
+    if (planes.length) {
+      const plane=planes[0];
+
+      subtitle.textContent=
+        `${plane.number} · ${plane.origin} → ${plane.destination} · `+
+        (plane.daylight?"DAY":"NIGHT");
+    } else if (focusFlight) {
+      subtitle.textContent=
+        `${focusFlight.number} · ${focusFlight.origin} → ${focusFlight.destination} · À VENIR`;
+    } else {
+      subtitle.textContent=
+        `${airportList.length} aéroport(s) · routes programmées`;
+    }
   }
 }
 
-// Display and activate the globe.
+// =====================================================
+// RENDER GLOBE
+// =====================================================
+
 function renderGlobe(flights) {
   const section=$("#globeSection");
 
@@ -537,7 +788,6 @@ function renderGlobe(flights) {
 
   globeUpdateInterval=setInterval(updateGlobe,30000);
 
-  // Recalculate size after the section becomes visible.
   requestAnimationFrame(()=>{
     if (!globeInstance) return;
 
@@ -1028,6 +1278,9 @@ async function logout() {
     globeUpdateInterval=null;
   }
 
+  globeFlights=[];
+  globeFocusKey=null;
+
   showLogin("Déconnecté.");
 }
 
@@ -1203,6 +1456,9 @@ async function handleSession(session) {
 
       currentUser=null;
       currentRole=null;
+      globeFlights=[];
+      globeFocusKey=null;
+
       showLogin("Connecte-toi pour accéder au calendrier privé.");
       return;
     }
@@ -1321,6 +1577,8 @@ $("#clear").addEventListener("click",async()=>{
     }
 
     globeFlights=[];
+    globeFocusKey=null;
+
     if (globeInstance) updateGlobe();
 
     const globeSection=$("#globeSection");
