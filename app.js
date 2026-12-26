@@ -4,6 +4,7 @@
 // Private Supabase Sync · Admin / Viewer
 // Hotel Preparation · Dubai Time Conversion
 // Landing Countdown · Flight Progress Bar
+// Interactive 3D Globe · Emirates Routes
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -24,6 +25,11 @@ let airportDataReady = false;
 let handlingSession = false;
 let rosterChannel = null;
 let countdownInterval = null;
+
+// Globe
+let globeInstance = null;
+let globeFlights = [];
+let globeUpdateInterval = null;
 
 const months = {
   jan:0, feb:1, mar:2, apr:3, may:4, jun:5,
@@ -200,19 +206,13 @@ function updateLandingCountdown() {
   const now=Date.now();
   const remaining=arrival-now;
 
-  // Calculate scheduled flight progress.
   const rawProgress=
     ((now-departure)/(arrival-departure))*100;
 
   const progress=Math.max(0,Math.min(100,rawProgress));
 
-  if (bar) {
-    bar.style.width=progress+"%";
-  }
-
-  if (percent) {
-    percent.textContent=Math.round(progress)+"%";
-  }
+  if (bar) bar.style.width=progress+"%";
+  if (percent) percent.textContent=Math.round(progress)+"%";
 
   if (remaining<=0) {
     display.textContent="LANDED";
@@ -241,6 +241,328 @@ function startLandingCountdown() {
     60000
   );
 }
+
+// =====================================================
+// 3D GLOBE
+// =====================================================
+
+// Load the globe once.
+function initializeGlobe() {
+  const container=$("#globeViz");
+
+  if (!container) return false;
+  if (globeInstance) return true;
+
+  if (typeof Globe!=="function") {
+    console.warn("Globe.gl n'est pas disponible.");
+    return false;
+  }
+
+  const width=container.clientWidth || 340;
+  const height=container.clientHeight || 340;
+
+  try {
+    globeInstance=Globe()(container)
+      .width(width)
+      .height(height)
+
+      .backgroundColor("rgba(0,0,0,0)")
+
+      .globeImageUrl(
+        "https://unpkg.com/three-globe/example/img/earth-night.jpg"
+      )
+
+      .bumpImageUrl(
+        "https://unpkg.com/three-globe/example/img/earth-topology.png"
+      )
+
+      .showAtmosphere(true)
+      .atmosphereColor("#4bd7e8")
+      .atmosphereAltitude(0.16)
+
+      // Airports
+      .pointsData([])
+      .pointLat("lat")
+      .pointLng("lng")
+      .pointColor(d=>d.code==="DXB"?"#d8b66b":"#4bd7e8")
+      .pointAltitude(0.012)
+      .pointRadius(d=>d.code==="DXB"?0.38:0.22)
+
+      // Airport labels
+      .labelsData([])
+      .labelLat("lat")
+      .labelLng("lng")
+      .labelText("code")
+      .labelSize(d=>d.code==="DXB"?1.2:0.8)
+      .labelColor(d=>d.code==="DXB"?"#f4d28b":"#d9edf5")
+      .labelDotRadius(0.18)
+      .labelAltitude(0.025)
+
+      // Flight routes
+      .arcsData([])
+      .arcStartLat("startLat")
+      .arcStartLng("startLng")
+      .arcEndLat("endLat")
+      .arcEndLng("endLng")
+      .arcColor(d=>d.color)
+      .arcAltitude(d=>d.altitude)
+      .arcStroke(0.45)
+      .arcDashLength(0.45)
+      .arcDashGap(0.25)
+      .arcDashAnimateTime(2500)
+
+      // Aircraft markers
+      .htmlElementsData([])
+      .htmlLat("lat")
+      .htmlLng("lng")
+      .htmlAltitude(0.035)
+      .htmlElement(d=>{
+        const el=document.createElement("div");
+
+        el.innerHTML="✈";
+        el.style.color="#ffffff";
+        el.style.fontSize="22px";
+        el.style.fontWeight="bold";
+        el.style.textShadow="0 0 10px #4bd7e8, 0 0 18px #4bd7e8";
+        el.style.cursor="pointer";
+        el.style.transform="translate(-50%,-50%)";
+        el.style.pointerEvents="none";
+
+        el.title=d.number+" · "+d.origin+" → "+d.destination;
+
+        return el;
+      });
+
+    // Start centered on Dubai.
+    globeInstance.pointOfView({
+      lat:25.2532,
+      lng:55.3657,
+      altitude:2.15
+    },0);
+
+    // Gentle automatic rotation.
+    const controls=globeInstance.controls();
+
+    controls.autoRotate=true;
+    controls.autoRotateSpeed=0.35;
+    controls.enableDamping=true;
+
+    return true;
+
+  } catch(err) {
+    console.error("Erreur initialisation globe :",err);
+    globeInstance=null;
+    return false;
+  }
+}
+
+// Calculate a position along a great-circle route.
+function interpolatePosition(startLat,startLng,endLat,endLng,fraction) {
+  const f=Math.max(0,Math.min(1,fraction));
+
+  const toRad=Math.PI/180;
+  const toDeg=180/Math.PI;
+
+  const lat1=startLat*toRad;
+  const lon1=startLng*toRad;
+  const lat2=endLat*toRad;
+  const lon2=endLng*toRad;
+
+  const a=[
+    Math.cos(lat1)*Math.cos(lon1),
+    Math.cos(lat1)*Math.sin(lon1),
+    Math.sin(lat1)
+  ];
+
+  const b=[
+    Math.cos(lat2)*Math.cos(lon2),
+    Math.cos(lat2)*Math.sin(lon2),
+    Math.sin(lat2)
+  ];
+
+  const dot=Math.max(-1,Math.min(1,
+    a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+  ));
+
+  const omega=Math.acos(dot);
+  let x,y,z;
+
+  if (omega<0.000001) {
+    x=a[0];
+    y=a[1];
+    z=a[2];
+  } else {
+    const sinOmega=Math.sin(omega);
+    const wa=Math.sin((1-f)*omega)/sinOmega;
+    const wb=Math.sin(f*omega)/sinOmega;
+
+    x=wa*a[0]+wb*b[0];
+    y=wa*a[1]+wb*b[1];
+    z=wa*a[2]+wb*b[2];
+  }
+
+  return {
+    lat:Math.atan2(z,Math.sqrt(x*x+y*y))*toDeg,
+    lng:Math.atan2(y,x)*toDeg
+  };
+}
+
+// Refresh globe data from the imported roster.
+function updateGlobe() {
+  if (!globeInstance) return;
+
+  const now=Date.now();
+
+  const visibleFlights=globeFlights.filter(f=>
+    f.end.getTime()>now-6*60*60*1000
+  );
+
+  const airports=new Map();
+  const arcs=[];
+  const planes=[];
+
+  for (const flight of visibleFlights) {
+    const origin=airportDB[flight.origin];
+    const destination=airportDB[flight.destination];
+
+    if (!origin || !destination ||
+        !Number.isFinite(origin.lat) ||
+        !Number.isFinite(origin.lng) ||
+        !Number.isFinite(destination.lat) ||
+        !Number.isFinite(destination.lng)) {
+      continue;
+    }
+
+    airports.set(flight.origin,{
+      code:flight.origin,
+      lat:origin.lat,
+      lng:origin.lng
+    });
+
+    airports.set(flight.destination,{
+      code:flight.destination,
+      lat:destination.lat,
+      lng:destination.lng
+    });
+
+    const active=
+      flight.start.getTime()<=now &&
+      flight.end.getTime()>now;
+
+    arcs.push({
+      startLat:origin.lat,
+      startLng:origin.lng,
+      endLat:destination.lat,
+      endLng:destination.lng,
+      color:active
+        ? ["#4bd7e8","#d8b66b"]
+        : ["rgba(75,215,232,0.65)","rgba(75,215,232,0.2)"],
+      altitude:0.18
+    });
+
+    if (active) {
+      const fraction=
+        (now-flight.start.getTime())/
+        (flight.end.getTime()-flight.start.getTime());
+
+      const position=interpolatePosition(
+        origin.lat,
+        origin.lng,
+        destination.lat,
+        destination.lng,
+        fraction
+      );
+
+      planes.push({
+        number:flight.number,
+        origin:flight.origin,
+        destination:flight.destination,
+        lat:position.lat,
+        lng:position.lng
+      });
+    }
+  }
+
+  // Always display Dubai.
+  const dubai=airportDB.DXB;
+
+  if (dubai &&
+      Number.isFinite(dubai.lat) &&
+      Number.isFinite(dubai.lng)) {
+    airports.set("DXB",{
+      code:"DXB",
+      lat:dubai.lat,
+      lng:dubai.lng
+    });
+  }
+
+  const airportList=[...airports.values()];
+
+  globeInstance
+    .pointsData(airportList)
+    .labelsData(airportList)
+    .arcsData(arcs)
+    .htmlElementsData(planes);
+
+  const count=planes.length;
+  const subtitle=$("#globeSubtitle");
+
+  if (subtitle) {
+    subtitle.textContent=count
+      ? `${count} vol(s) en cours · positions estimées`
+      : `${airportList.length} aéroport(s) · routes programmées`;
+  }
+}
+
+// Display and activate the globe.
+function renderGlobe(flights) {
+  const section=$("#globeSection");
+
+  if (!section) return;
+
+  globeFlights=flights || [];
+  section.style.display="block";
+
+  if (!initializeGlobe()) {
+    $("#globeViz").innerHTML=
+      '<div class="empty">Le globe 3D ne peut pas être chargé. Vérifie ta connexion internet.</div>';
+    return;
+  }
+
+  updateGlobe();
+
+  if (globeUpdateInterval) {
+    clearInterval(globeUpdateInterval);
+  }
+
+  globeUpdateInterval=setInterval(updateGlobe,30000);
+
+  // Recalculate size after the section becomes visible.
+  requestAnimationFrame(()=>{
+    if (!globeInstance) return;
+
+    const container=$("#globeViz");
+
+    if (container && container.clientWidth) {
+      globeInstance
+        .width(container.clientWidth)
+        .height(container.clientHeight);
+    }
+  });
+}
+
+// Resize globe when screen changes.
+window.addEventListener("resize",()=>{
+  if (!globeInstance) return;
+
+  const container=$("#globeViz");
+
+  if (!container) return;
+
+  globeInstance
+    .width(container.clientWidth)
+    .height(container.clientHeight);
+});
 
 // =====================================================
 // HOTEL PREPARATION
@@ -341,6 +663,9 @@ function render(flights) {
 
   const content=$("#content");
 
+  // Update globe with all roster flights.
+  renderGlobe(flights);
+
   if (!next) {
     content.innerHTML=
       '<div class="empty">Aucun vol futur reconnu. Vérifie les notes du calendrier.</div>';
@@ -373,9 +698,7 @@ function render(flights) {
 
   const radarURL=flightRadarLink(next.number);
 
-  // ===================================================
   // RETURN TO DUBAI
-  // ===================================================
 
   const returnHTML=ret
     ? `
@@ -425,9 +748,7 @@ function render(flights) {
       </section>
     `;
 
-  // ===================================================
   // MAIN FLIGHT
-  // ===================================================
 
   content.innerHTML=`
 
@@ -553,8 +874,6 @@ function render(flights) {
 
     </section>
 
-    <!-- PREPARATION -->
-
     <section class="card preparation">
 
       <div class="label">PREPARATION</div>
@@ -575,13 +894,9 @@ function render(flights) {
 
     </section>
 
-    <!-- HOTEL PREPARATION ONLY OUTSIDE DXB -->
-
     ${next.origin !== "DXB"
       ? hotelPreparationHTML(next,dateOpts,timeOpts)
       : ""}
-
-    <!-- RETURN FLIGHT -->
 
     ${returnHTML}
 
@@ -634,7 +949,11 @@ async function loadAirports() {
 
   for (const [k,v] of Object.entries(data)) {
     if (v.iata && v.tz) {
-      airportDB[v.iata.toUpperCase()]={tz:v.tz};
+      airportDB[v.iata.toUpperCase()]={
+        tz:v.tz,
+        lat:Number(v.lat),
+        lng:Number(v.lon)
+      };
     }
   }
 
@@ -649,6 +968,9 @@ function showLogin(message) {
   $("#loginArea").style.display="block";
   $("#appArea").style.display="none";
   $("#accountRole").textContent="PRIVATE";
+
+  const globeSection=$("#globeSection");
+  if (globeSection) globeSection.style.display="none";
 
   if (message) $("#status").textContent=message;
 }
@@ -699,6 +1021,11 @@ async function logout() {
   if (countdownInterval) {
     clearInterval(countdownInterval);
     countdownInterval=null;
+  }
+
+  if (globeUpdateInterval) {
+    clearInterval(globeUpdateInterval);
+    globeUpdateInterval=null;
   }
 
   showLogin("Déconnecté.");
@@ -837,6 +1164,9 @@ async function loadSharedRoster() {
     $("#content").innerHTML=
       '<div class="empty">Aucun calendrier partagé pour le moment. L’administrateur doit importer le fichier .ics.</div>';
 
+    const globeSection=$("#globeSection");
+    if (globeSection) globeSection.style.display="none";
+
     $("#status").textContent=
       "En attente du premier calendrier partagé.";
 
@@ -864,6 +1194,11 @@ async function handleSession(session) {
       if (countdownInterval) {
         clearInterval(countdownInterval);
         countdownInterval=null;
+      }
+
+      if (globeUpdateInterval) {
+        clearInterval(globeUpdateInterval);
+        globeUpdateInterval=null;
       }
 
       currentUser=null;
@@ -979,6 +1314,17 @@ $("#clear").addEventListener("click",async()=>{
       clearInterval(countdownInterval);
       countdownInterval=null;
     }
+
+    if (globeUpdateInterval) {
+      clearInterval(globeUpdateInterval);
+      globeUpdateInterval=null;
+    }
+
+    globeFlights=[];
+    if (globeInstance) updateGlobe();
+
+    const globeSection=$("#globeSection");
+    if (globeSection) globeSection.style.display="none";
 
     $("#content").innerHTML=
       '<div class="empty">Calendrier effacé. Importe un nouveau fichier .ics pour recommencer.</div>';
