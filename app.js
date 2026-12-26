@@ -3,7 +3,7 @@
 // EMIRATES FLIGHT PLANNER
 // Private Supabase Sync · Admin / Viewer
 // Hotel Preparation · Dubai Time Conversion
-// Landing Countdown
+// Landing Countdown · Flight Progress Bar
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -174,29 +174,50 @@ function airportTime(d,code,opts) {
   return fmt(d,tz,opts);
 }
 
-// Flightradar24 flight search link
 function flightRadarLink(number) {
   return "https://www.flightradar24.com/data/flights/" +
     encodeURIComponent(number.toLowerCase());
 }
 
 // =====================================================
-// LANDING COUNTDOWN
+// LANDING COUNTDOWN + FLIGHT PROGRESS
 // =====================================================
 
 function updateLandingCountdown() {
   const display=$("#landingCountdown");
+  const bar=$("#flightProgressBar");
+  const percent=$("#flightProgressPercent");
 
   if (!display) return;
 
   const arrival=Number(display.dataset.arrival);
+  const departure=Number(display.dataset.departure);
 
-  if (!Number.isFinite(arrival)) return;
+  if (!Number.isFinite(arrival) ||
+      !Number.isFinite(departure) ||
+      arrival<=departure) return;
 
-  const remaining=arrival-Date.now();
+  const now=Date.now();
+  const remaining=arrival-now;
+
+  // Calculate scheduled flight progress.
+  const rawProgress=
+    ((now-departure)/(arrival-departure))*100;
+
+  const progress=Math.max(0,Math.min(100,rawProgress));
+
+  if (bar) {
+    bar.style.width=progress+"%";
+  }
+
+  if (percent) {
+    percent.textContent=Math.round(progress)+"%";
+  }
 
   if (remaining<=0) {
     display.textContent="LANDED";
+    if (bar) bar.style.width="100%";
+    if (percent) percent.textContent="100%";
     return;
   }
 
@@ -227,12 +248,10 @@ function startLandingCountdown() {
 
 function hotelPreparationHTML(flight,dateOpts,timeOpts) {
 
-  // Wake-up call: 3 hours before departure
   const wakeUp = new Date(
     flight.start - 180*60000
   );
 
-  // Hotel pick-up: 2 hours before departure
   const hotelPickup = new Date(
     flight.start - 120*60000
   );
@@ -475,21 +494,66 @@ function render(flights) {
 
       </div>
 
-      <div class="divider"></div>
-
       ${active ? `
-        <div class="small">LANDING IN</div>
-        <div class="route" id="landingCountdown"
-          data-arrival="${next.end.getTime()}">
+        <div class="divider"></div>
+
+        <div class="small" style="margin-bottom:10px">
+          FLIGHT PROGRESS
+        </div>
+
+        <div style="
+          width:100%;
+          height:9px;
+          background:#203b55;
+          border-radius:20px;
+          overflow:hidden;
+        ">
+          <div
+            id="flightProgressBar"
+            data-departure="${next.start.getTime()}"
+            data-arrival="${next.end.getTime()}"
+            style="
+              width:0%;
+              height:100%;
+              background:linear-gradient(90deg,#36a9dc,#4bd7e8);
+              border-radius:20px;
+              transition:width 0.8s ease;
+            "
+          ></div>
+        </div>
+
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          margin-top:8px;
+        ">
+          <b id="flightProgressPercent" style="
+            color:#4bd7e8;
+            font-size:15px;
+          ">0%</b>
+
+          <span class="small">SCHEDULED PROGRESS</span>
+        </div>
+
+        <div style="margin-top:18px">
+          <div class="small">LANDING IN</div>
+          <div
+            class="route"
+            id="landingCountdown"
+            data-departure="${next.start.getTime()}"
+            data-arrival="${next.end.getTime()}"
+          ></div>
         </div>
       ` : `
+        <div class="divider"></div>
         <div class="small">DÉPART DANS</div>
         <div class="route">${count}</div>
       `}
 
     </section>
 
-    <!-- EXISTING PREPARATION BLOCK -->
+    <!-- PREPARATION -->
 
     <section class="card preparation">
 
@@ -760,7 +824,6 @@ async function loadSharedRoster() {
       return;
     }
 
-    // No shared roster yet: use local cache only for the administrator.
     if (currentRole==="admin") {
       const local=getLocalRoster();
 
@@ -873,7 +936,6 @@ $("#ics").addEventListener("change",async e=>{
       return;
     }
 
-    // Save locally first, then synchronize privately.
     saveLocal(raw);
     render(flights);
 
