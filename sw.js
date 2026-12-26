@@ -1,1 +1,27 @@
-const CACHE="emirates-flight-planner-v2";self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["./","./index.html","./app.js","./manifest.webmanifest"]))));self.addEventListener("fetch",e=>{if(e.request.url.startsWith(self.location.origin))e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));});
+
+const CACHE = "emirates-flight-planner-v3";
+
+self.addEventListener("install", event => {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(
+        keys
+          .filter(key => key !== CACHE)
+          .map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", event => {
+  if (
+    event.request.method === "GET" &&
+    new URL(event.request.url).origin === self.location.origin
+  ) {
+    event.respondWith(fetch(event.request));
+  }
+});
