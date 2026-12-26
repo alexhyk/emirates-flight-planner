@@ -345,7 +345,9 @@ function render(flights) {
 
       </section>
 
-      ${hotelPreparationHTML(ret,dateOpts,timeOpts)}
+      ${ret.origin !== "DXB"
+        ? hotelPreparationHTML(ret,dateOpts,timeOpts)
+        : ""}
     `
     : `
       <section class="card return">
@@ -459,9 +461,11 @@ function render(flights) {
 
     </section>
 
-    <!-- NEW HOTEL PREPARATION BLOCK -->
+    <!-- HOTEL PREPARATION ONLY OUTSIDE DXB -->
 
-    ${hotelPreparationHTML(next,dateOpts,timeOpts)}
+    ${next.origin !== "DXB"
+      ? hotelPreparationHTML(next,dateOpts,timeOpts)
+      : ""}
 
     <!-- RETURN FLIGHT -->
 
@@ -912,4 +916,3 @@ init();
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(()=>{});
 }
-
