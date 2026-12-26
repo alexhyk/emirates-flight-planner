@@ -148,22 +148,25 @@ const countryISO = {
   "jamaica":"JM"
 };
 
-function countryFlag(airport) {
+function countryISOCode(airport) {
   const country = String(airport?.country || "").trim();
 
-  if (!country) return "🌍";
+  if (!country) return "";
 
-  let iso = countryISO[country.toLowerCase()];
-
-  // Some airport databases provide ISO country codes directly.
-  if (!iso && /^[A-Za-z]{2}$/.test(country)) {
-    iso = country.toUpperCase();
+  if (/^[A-Za-z]{2}$/.test(country)) {
+    return country.toLowerCase();
   }
+
+  return (countryISO[country.toLowerCase()] || "").toLowerCase();
+}
+
+function countryFlag(airport) {
+  const iso = countryISOCode(airport);
 
   if (!iso) return "🌍";
 
   return String.fromCodePoint(
-    ...[...iso].map(c => 127397 + c.charCodeAt(0))
+    ...[...iso.toUpperCase()].map(c => 127397 + c.charCodeAt(0))
   );
 }
 
@@ -430,25 +433,44 @@ async function updateFlightWeather() {
   const weatherByAirport = Object.fromEntries(results);
 
   elements.forEach(el => {
-    const code = el.dataset.weatherAirport;
-    const weather = weatherByAirport[code];
+    const code=el.dataset.weatherAirport;
+    const weather=weatherByAirport[code];
+
+    el.style.display="flex";
+    el.style.alignItems="center";
+    el.style.justifyContent="flex-end";
+    el.style.gap="8px";
+    el.style.minWidth="145px";
 
     if (!weather) {
-      el.innerHTML = `
-        <span class="weather-icon">🌡️</span>
-        <span class="weather-detail">Météo indisponible</span>
+      el.innerHTML=`
+        <span style="font-size:25px">🌡️</span>
+        <span style="font-size:13px">Météo indisponible</span>
       `;
       return;
     }
 
-    const [icon,description] =
-      weatherDescription(weather.code);
+    const [icon,description]=weatherDescription(weather.code);
 
-    el.innerHTML = `
-      <span class="weather-icon">${icon}</span>
-      <span class="weather-temp">${weather.temperature}°</span>
-      <span class="weather-detail">
-        ${description} · Vent ${weather.wind} km/h
+    el.innerHTML=`
+      <span style="
+        font-size:29px;
+        line-height:1;
+      ">${icon}</span>
+
+      <span style="
+        font-size:25px;
+        font-weight:800;
+        color:#ffffff;
+      ">${weather.temperature}°</span>
+
+      <span style="
+        font-size:11px;
+        line-height:1.3;
+        color:#a9c3d8;
+      ">
+        ${description}<br>
+        Vent ${weather.wind} km/h
       </span>
     `;
   });
@@ -561,7 +583,6 @@ function initializeGlobe() {
       .atmosphereColor("#4bd7e8")
       .atmosphereAltitude(0.16)
 
-      // Dynamic night hemisphere
       .polygonsData([])
       .polygonGeoJsonGeometry(d=>d.geometry)
       .polygonCapColor(()=>"rgba(2,8,20,0.76)")
@@ -570,7 +591,6 @@ function initializeGlobe() {
       .polygonAltitude(0.003)
       .polygonCapCurvatureResolution(5)
 
-      // Current flight airports
       .pointsData([])
       .pointLat("lat")
       .pointLng("lng")
@@ -578,16 +598,9 @@ function initializeGlobe() {
       .pointAltitude(0.012)
       .pointRadius(0.28)
 
+      // Airport labels are now HTML elements.
       .labelsData([])
-      .labelLat("lat")
-      .labelLng("lng")
-      .labelText(d=>`${d.flag} ${d.code}`)
-      .labelSize(0.9)
-      .labelColor("#e8f5fb")
-      .labelDotRadius(0.14)
-      .labelAltitude(0.025)
 
-      // Static route
       .arcsData([])
       .arcStartLat("startLat")
       .arcStartLng("startLng")
@@ -599,12 +612,16 @@ function initializeGlobe() {
       .arcDashLength(1)
       .arcDashGap(0)
 
-      // Aircraft
+      // Airports and aircraft share the HTML marker layer.
       .htmlElementsData([])
       .htmlLat("lat")
       .htmlLng("lng")
-      .htmlAltitude(d=>d.altitude)
-      .htmlElement(d=>createAircraftMarker(d));
+      .htmlAltitude(d=>d.type==="aircraft" ? d.altitude : 0.025)
+      .htmlElement(d=>
+        d.type==="airport"
+          ? createAirportMarker(d)
+          : createAircraftMarker(d)
+      );
 
     globeInstance.pointOfView({
       lat:25.2532,
@@ -627,6 +644,55 @@ function initializeGlobe() {
     globeInstance=null;
     return false;
   }
+}
+
+// =====================================================
+// AIRPORT FLAGS AND LABELS
+// =====================================================
+
+function createAirportMarker(d) {
+  const el=document.createElement("div");
+
+  el.style.display="flex";
+  el.style.flexDirection="column";
+  el.style.alignItems="center";
+  el.style.justifyContent="center";
+  el.style.gap="4px";
+  el.style.pointerEvents="none";
+  el.style.whiteSpace="nowrap";
+  el.style.transform="translateY(-5px)";
+
+  const flag=document.createElement("img");
+  const iso=countryISOCode({country:d.country});
+
+  if (iso) {
+    flag.src=`https://flagcdn.com/w40/${iso}.png`;
+    flag.alt="";
+    flag.style.width="25px";
+    flag.style.height="17px";
+    flag.style.objectFit="cover";
+    flag.style.borderRadius="3px";
+    flag.style.boxShadow="0 1px 5px rgba(0,0,0,.8)";
+  } else {
+    flag.style.display="none";
+  }
+
+  const code=document.createElement("div");
+
+  code.textContent=d.code;
+  code.style.fontSize="16px";
+  code.style.fontWeight="900";
+  code.style.fontFamily="Arial, sans-serif";
+  code.style.letterSpacing="2px";
+  code.style.color="#ffffff";
+  code.style.textShadow="0 1px 4px #000, 0 0 8px rgba(0,0,0,.95)";
+
+  el.appendChild(flag);
+  el.appendChild(code);
+
+  el.title=d.code;
+
+  return el;
 }
 
 // =====================================================
@@ -1222,17 +1288,19 @@ function updateGlobe() {
   }
 
   airports.push({
+    type:"airport",
     code:activeFlight.origin,
     lat:origin.lat,
     lng:origin.lng,
-    flag:countryFlag(origin)
+    country:origin.country
   });
 
   airports.push({
+    type:"airport",
     code:activeFlight.destination,
     lat:destination.lat,
     lng:destination.lng,
-    flag:countryFlag(destination)
+    country:destination.country
   });
 
   arcs.push({
@@ -1271,6 +1339,7 @@ function updateGlobe() {
   const routeAltitude=0.18*Math.sin(Math.PI*fraction);
 
   planes.push({
+    type:"aircraft",
     number:activeFlight.number,
     origin:activeFlight.origin,
     destination:activeFlight.destination,
@@ -1283,9 +1352,9 @@ function updateGlobe() {
 
   globeInstance
     .pointsData(airports)
-    .labelsData(airports)
+    .labelsData([])
     .arcsData(arcs)
-    .htmlElementsData(planes);
+    .htmlElementsData([...airports,...planes]);
 
   focusOnFlight(activeFlight,origin,destination);
 
@@ -1498,7 +1567,6 @@ function render(flights) {
             <div class="route">${ret.origin} → DXB</div>
           </div>
           <div class="flight-weather-group">
-            ${weatherHTML(ret.origin)}
             ${weatherHTML("DXB")}
           </div>
         </div>
@@ -1575,7 +1643,6 @@ function render(flights) {
         </div>
 
         <div class="flight-weather-group">
-          ${weatherHTML(next.origin)}
           ${weatherHTML(next.destination)}
         </div>
       </div>
