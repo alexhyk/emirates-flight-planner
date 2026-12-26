@@ -191,6 +191,8 @@ input[type=email],input[type=password] {
 
 #globeSection {
   overflow:hidden;
+  margin-top:10px;
+  margin-bottom:18px;
 }
 
 .globe-heading {
@@ -220,6 +222,7 @@ input[type=email],input[type=password] {
   overflow:hidden;
   border-radius:16px;
   background:radial-gradient(circle at center,#102b46,#061222 72%);
+  touch-action:pan-y;
 }
 
 #globeViz canvas {
@@ -307,15 +310,7 @@ input[type=email],input[type=password] {
 
 <section id="appArea">
 
-  <!-- FLIGHT CONTENT -->
-
-  <section id="content">
-    <div class="empty">
-      Chargement du calendrier…
-    </div>
-  </section>
-
-  <!-- INTERACTIVE 3D GLOBE -->
+  <!-- INTERACTIVE 3D GLOBE - TOP OF APP -->
 
   <section
     id="globeSection"
@@ -347,9 +342,17 @@ input[type=email],input[type=password] {
     <div id="globeViz"></div>
 
     <div class="globe-footer">
-      Scheduled routes · Estimated aircraft positions
+      Day / Night · Scheduled routes · Estimated aircraft positions
     </div>
 
+  </section>
+
+  <!-- FLIGHT CONTENT -->
+
+  <section id="content">
+    <div class="empty">
+      Chargement du calendrier…
+    </div>
   </section>
 
   <!-- ADMIN ACTIONS -->
