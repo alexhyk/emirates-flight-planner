@@ -1,7 +1,8 @@
 
 const $ = s => document.querySelector(s);
+
 const airportUrl = "https://cdn.jsdelivr.net/gh/mwgg/Airports@master/airports.json";
-const STORAGE_KEY = "emirates_roster_ics_v1";
+const STORAGE_KEY = "emirates_roster_ics_v2";
 
 let airportDB = {};
 
@@ -19,7 +20,8 @@ function unescapeICS(s) {
 
 function parseICS(raw) {
   const unfolded = raw.replace(/\r?\n[ \t]/g,"");
-  const events = unfolded.split("BEGIN:VEVENT").slice(1)
+  const events = unfolded.split("BEGIN:VEVENT")
+    .slice(1)
     .map(block => block.split("END:VEVENT")[0]);
 
   return events.map(b => {
@@ -27,6 +29,7 @@ function parseICS(raw) {
       const re = new RegExp("^"+k+"(?:;[^:]*)?:(.*)$","mi");
       return (b.match(re)||[])[1]||"";
     };
+
     return {
       summary:unescapeICS(get("SUMMARY")),
       description:unescapeICS(get("DESCRIPTION")),
@@ -39,6 +42,7 @@ function parseLeg(line) {
   const m = line.trim().match(
     /^([A-Z]{3})\s*-\s*(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}):(\d{2})$/
   );
+
   if (!m) return null;
 
   return {
@@ -54,20 +58,30 @@ function parseLeg(line) {
 function zonedDate(p,tz) {
   if (!p || p.month===undefined || !tz) return null;
 
-  const target = Date.UTC(p.year,p.month,p.day,p.hour,p.minute);
+  const target = Date.UTC(
+    p.year,p.month,p.day,p.hour,p.minute
+  );
+
   let guess = target;
 
   for (let i=0;i<3;i++) {
     const parts = new Intl.DateTimeFormat("en-GB",{
-      timeZone:tz,year:"numeric",month:"2-digit",
-      day:"2-digit",hour:"2-digit",minute:"2-digit",
+      timeZone:tz,
+      year:"numeric",
+      month:"2-digit",
+      day:"2-digit",
+      hour:"2-digit",
+      minute:"2-digit",
       hourCycle:"h23"
     }).formatToParts(new Date(guess));
 
     const o = {};
     parts.forEach(x => o[x.type]=+x.value);
 
-    const seen = Date.UTC(o.year,o.month-1,o.day,o.hour,o.minute);
+    const seen = Date.UTC(
+      o.year,o.month-1,o.day,o.hour,o.minute
+    );
+
     guess += target-seen;
   }
 
@@ -79,7 +93,8 @@ function extractFlights(events) {
 
   for (const e of events) {
     const lines = e.description.split(/\n/)
-      .map(x=>x.trim()).filter(Boolean);
+      .map(x=>x.trim())
+      .filter(Boolean);
 
     for (let i=0;i<lines.length;i++) {
       const n = lines[i].match(/^(?:EK)?(\d{3,4})$/i);
@@ -89,14 +104,18 @@ function extractFlights(events) {
 
       for (let j=i+1;j<lines.length && legs.length<2;j++) {
         if (/^(?:EK)?\d{3,4}$/i.test(lines[j])) break;
+
         const p = parseLeg(lines[j]);
         if (p) legs.push(p);
       }
 
       if (legs.length===2) {
-        const a=legs[0], b=legs[1];
+        const a=legs[0];
+        const b=legs[1];
+
         const tzA=airportDB[a.airport]?.tz;
         const tzB=airportDB[b.airport]?.tz;
+
         const start=zonedDate(a,tzA);
         const end=zonedDate(b,tzB);
 
@@ -118,7 +137,8 @@ function extractFlights(events) {
 
 function fmt(d,tz,opts) {
   return new Intl.DateTimeFormat("fr-FR",{
-    timeZone:tz,...opts
+    timeZone:tz,
+    ...opts
   }).format(d);
 }
 
@@ -129,9 +149,18 @@ function airportTime(d,code,opts) {
 
 function render(flights) {
   const now=new Date();
-  const active=flights.find(f=>f.start<=now&&f.end>now);
-  const next=active||flights.find(f=>f.start>now);
-  const relevantStart=active?active.start:(next?.start||now);
+
+  const active=flights.find(
+    f=>f.start<=now && f.end>now
+  );
+
+  const next=active || flights.find(
+    f=>f.start>now
+  );
+
+  const relevantStart=active
+    ? active.start
+    : (next?.start||now);
 
   const ret=flights.find(f=>
     f.destination==="DXB" &&
@@ -142,44 +171,56 @@ function render(flights) {
   const content=$("#content");
 
   if (!next) {
-    content.innerHTML='<div class="empty">Aucun vol futur reconnu. Vérifie que les notes du calendrier contiennent les numéros EK et les deux lignes de secteurs au format attendu.</div>';
+    content.innerHTML=
+      '<div class="empty">Aucun vol futur reconnu. Vérifie les notes du calendrier.</div>';
     return;
   }
 
-  const dateOpts={day:"2-digit",month:"short",year:"numeric"};
-  const timeOpts={hour:"2-digit",minute:"2-digit",hour12:false};
+  const dateOpts={
+    day:"2-digit",
+    month:"short",
+    year:"numeric"
+  };
+
+  const timeOpts={
+    hour:"2-digit",
+    minute:"2-digit",
+    hour12:false
+  };
 
   const diff=Math.max(0,next.start-now);
+
   const count=diff>86400000
-    ?`${Math.floor(diff/86400000)} j ${Math.floor(diff%86400000/3600000)} h`
-    :`${Math.floor(diff/3600000)} h ${Math.floor(diff%3600000/60000)} min`;
+    ? `${Math.floor(diff/86400000)} j ${Math.floor(diff%86400000/3600000)} h`
+    : `${Math.floor(diff/3600000)} h ${Math.floor(diff%3600000/60000)} min`;
 
   const homeMins=next.origin==="DXB"?140:180;
   const briefMins=next.origin==="DXB"?83:120;
+
   const leave=new Date(next.start-homeMins*60000);
   const brief=new Date(next.start-briefMins*60000);
 
   const returnHTML=ret
-    ?`<section class="card return">
-      <div class="label">RETURN TO DUBAI</div>
-      <div class="flightno">${ret.number}</div>
-      <div class="route">${ret.origin} → DXB</div>
-      <div class="divider"></div>
-      <div class="grid">
-        <div>
-          <div class="small">ARRIVÉE À DUBAI</div>
-          <b>${airportTime(ret.end,"DXB",dateOpts)}</b>
+    ? `<section class="card return">
+        <div class="label">RETURN TO DUBAI</div>
+        <div class="flightno">${ret.number}</div>
+        <div class="route">${ret.origin} → DXB</div>
+        <div class="divider"></div>
+        <div class="grid">
+          <div>
+            <div class="small">ARRIVÉE À DUBAI</div>
+            <b>${airportTime(ret.end,"DXB",dateOpts)}</b>
+          </div>
+          <div>
+            <div class="small">HEURE LOCALE</div>
+            <b>${airportTime(ret.end,"DXB",timeOpts)}</b>
+          </div>
         </div>
-        <div>
-          <div class="small">HEURE LOCALE</div>
-          <b>${airportTime(ret.end,"DXB",timeOpts)}</b>
-        </div>
-      </div>
-    </section>`
-    :`<section class="card return">
-      <div class="label">RETURN TO DUBAI</div>
-      <div class="meta">Aucun retour DXB correspondant trouvé dans les événements importés.</div>
-    </section>`;
+      </section>`
+    : `<section class="card return">
+        <div class="label">RETURN TO DUBAI</div>
+        <div class="meta">Aucun retour DXB correspondant trouvé dans les événements importés.</div>
+      </section>`;
 
   content.innerHTML=`
     <section class="card">
@@ -219,11 +260,41 @@ function render(flights) {
     </section>`;
 }
 
-function displaySavedRoster(raw) {
-  const flights=extractFlights(parseICS(raw));
+function saveRoster(raw,flights) {
+  if (!flights.length) {
+    throw new Error("Aucun vol reconnu. Sauvegarde annulée.");
+  }
+
+  localStorage.setItem(STORAGE_KEY,raw);
+
+  const check=localStorage.getItem(STORAGE_KEY);
+
+  if (check!==raw) {
+    throw new Error("La vérification de sauvegarde a échoué.");
+  }
+}
+
+function loadSavedRoster() {
+  const saved=localStorage.getItem(STORAGE_KEY);
+
+  if (!saved) {
+    $("#status").textContent=
+      "Aucun calendrier sauvegardé. Importe ton fichier .ics.";
+    return;
+  }
+
+  const flights=extractFlights(parseICS(saved));
+
+  if (!flights.length) {
+    $("#status").textContent=
+      "Calendrier sauvegardé, mais aucun vol reconnu. Réimporte le fichier .ics.";
+    return;
+  }
+
   render(flights);
+
   $("#status").textContent=
-    `${flights.length} secteur(s) reconnu(s). Calendrier sauvegardé sur cet appareil.`;
+    `${flights.length} secteur(s) reconnu(s). Calendrier restauré automatiquement.`;
 }
 
 async function load() {
@@ -231,6 +302,7 @@ async function load() {
 
   try {
     const r=await fetch(airportUrl);
+
     if (!r.ok) throw Error("airport data");
 
     const data=await r.json();
@@ -241,29 +313,30 @@ async function load() {
       }
     }
 
-    const saved=localStorage.getItem(STORAGE_KEY);
-
-    if (saved) {
-      displaySavedRoster(saved);
-    } else {
-      $("#status").textContent="Fuseaux horaires chargés. Importe ton fichier .ics.";
-    }
+    loadSavedRoster();
 
   } catch(e) {
     $("#status").textContent=
-      "Impossible de charger les données. Vérifie ta connexion internet.";
+      "Impossible de charger la base des aéroports. Vérifie la connexion internet.";
   }
 }
 
 $("#ics").addEventListener("change",async e=>{
   const file=e.target.files[0];
+
   if (!file) return;
 
   try {
     const raw=await file.text();
     const flights=extractFlights(parseICS(raw));
 
-    localStorage.setItem(STORAGE_KEY,raw);
+    if (!flights.length) {
+      $("#status").textContent=
+        "Aucun vol reconnu. Le calendrier précédent est conservé.";
+      return;
+    }
+
+    saveRoster(raw,flights);
     render(flights);
 
     $("#status").textContent=
@@ -271,16 +344,19 @@ $("#ics").addEventListener("change",async e=>{
 
   } catch(err) {
     $("#status").textContent=
-      "Erreur de lecture ou de sauvegarde du fichier. Réessaie l'import.";
+      "Erreur de sauvegarde : "+err.message;
   }
 });
 
 $("#clear").addEventListener("click",()=>{
   localStorage.removeItem(STORAGE_KEY);
   $("#ics").value="";
+
   $("#content").innerHTML=
     '<div class="empty">Calendrier effacé. Importe un fichier .ics pour recommencer.</div>';
-  $("#status").textContent="Aucune donnée de roster conservée.";
+
+  $("#status").textContent=
+    "Aucune donnée de roster conservée.";
 });
 
 load();
