@@ -4,8 +4,8 @@
 // Private Supabase Sync · Admin / Viewer
 // Hotel Preparation · Dubai Time Conversion
 // Landing Countdown · Flight Progress Bar
-// Interactive 3D Globe · Route Zoom · Aircraft Heading
-// Real-time Solar Day / Night Indicator
+// Interactive 3D Globe · Dynamic Day / Night
+// Emirates Boeing 777 Aircraft Marker
 // =====================================================
 
 const $ = s => document.querySelector(s);
@@ -245,7 +245,7 @@ function startLandingCountdown() {
 }
 
 // =====================================================
-// 3D GLOBE
+// 3D GLOBE INITIALIZATION
 // =====================================================
 
 function initializeGlobe() {
@@ -269,9 +269,9 @@ function initializeGlobe() {
 
       .backgroundColor("rgba(0,0,0,0)")
 
-      // Earth texture
+      // Daytime Earth texture
       .globeImageUrl(
-        "https://unpkg.com/three-globe/example/img/earth-day.jpg"
+        "https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg"
       )
 
       .bumpImageUrl(
@@ -281,6 +281,15 @@ function initializeGlobe() {
       .showAtmosphere(true)
       .atmosphereColor("#4bd7e8")
       .atmosphereAltitude(0.16)
+
+      // Dynamic night hemisphere
+      .polygonsData([])
+      .polygonGeoJsonGeometry(d=>d.geometry)
+      .polygonCapColor(()=>"rgba(2,8,20,0.76)")
+      .polygonSideColor(()=>"rgba(2,8,20,0.76)")
+      .polygonStrokeColor(()=>"rgba(20,35,65,0.35)")
+      .polygonAltitude(0.003)
+      .polygonCapCurvatureResolution(5)
 
       // Airports
       .pointsData([])
@@ -313,60 +322,12 @@ function initializeGlobe() {
       .arcDashGap(0.25)
       .arcDashAnimateTime(2500)
 
-      // Aircraft markers
+      // Emirates B777 aircraft
       .htmlElementsData([])
       .htmlLat("lat")
       .htmlLng("lng")
-      .htmlAltitude(0.035)
-      .htmlElement(d=>{
-        const el=document.createElement("div");
-
-        el.style.display="flex";
-        el.style.flexDirection="column";
-        el.style.alignItems="center";
-        el.style.pointerEvents="none";
-        el.style.whiteSpace="nowrap";
-
-        const plane=document.createElement("div");
-        plane.textContent="✈";
-        plane.style.color="#ffffff";
-        plane.style.fontSize="25px";
-        plane.style.fontWeight="bold";
-        plane.style.textShadow="0 0 10px #4bd7e8, 0 0 18px #4bd7e8";
-        plane.style.transform=`rotate(${d.heading}deg)`;
-        plane.style.transformOrigin="center";
-        plane.style.lineHeight="1";
-
-        const badge=document.createElement("div");
-        badge.textContent=d.daylight?"DAY":"NIGHT";
-        badge.style.marginTop="5px";
-        badge.style.padding="3px 7px";
-        badge.style.borderRadius="8px";
-        badge.style.fontSize="9px";
-        badge.style.fontWeight="800";
-        badge.style.letterSpacing="1px";
-        badge.style.color=d.daylight?"#071426":"#ffffff";
-        badge.style.background=d.daylight?"#f4d28b":"#24415d";
-        badge.style.border="1px solid "+(d.daylight?"#ffe5a5":"#4bd7e8");
-        badge.style.boxShadow="0 0 10px #0008";
-
-        const flightLabel=document.createElement("div");
-        flightLabel.textContent=d.number;
-        flightLabel.style.marginTop="3px";
-        flightLabel.style.fontSize="10px";
-        flightLabel.style.fontWeight="800";
-        flightLabel.style.color="#ffffff";
-        flightLabel.style.textShadow="0 1px 5px #000";
-
-        el.appendChild(plane);
-        el.appendChild(badge);
-        el.appendChild(flightLabel);
-
-        el.title=d.number+" · "+d.origin+" → "+d.destination+
-          " · "+(d.daylight?"DAY":"NIGHT");
-
-        return el;
-      });
+      .htmlAltitude(0.045)
+      .htmlElement(d=>createAircraftMarker(d));
 
     // Initial view
     globeInstance.pointOfView({
@@ -377,7 +338,6 @@ function initializeGlobe() {
 
     const controls=globeInstance.controls();
 
-    // Manual zoom and rotation enabled.
     controls.autoRotate=false;
     controls.enableZoom=true;
     controls.enableRotate=true;
@@ -391,6 +351,169 @@ function initializeGlobe() {
     globeInstance=null;
     return false;
   }
+}
+
+// =====================================================
+// EMIRATES B777 MARKER
+// Nose of aircraft points upwards (north).
+// CSS rotation aligns it with the flight bearing.
+// =====================================================
+
+function createAircraftMarker(d) {
+  const el=document.createElement("div");
+
+  el.style.display="flex";
+  el.style.flexDirection="column";
+  el.style.alignItems="center";
+  el.style.pointerEvents="none";
+  el.style.whiteSpace="nowrap";
+  el.style.transform="translateY(-2px)";
+
+  const plane=document.createElement("div");
+
+  plane.style.width="42px";
+  plane.style.height="58px";
+  plane.style.transform=`rotate(${d.heading}deg)`;
+  plane.style.transformOrigin="50% 50%";
+  plane.style.filter="drop-shadow(0 0 5px rgba(75,215,232,.9))";
+
+  plane.innerHTML=`
+    <svg viewBox="0 0 120 170"
+         width="42"
+         height="58"
+         xmlns="http://www.w3.org/2000/svg">
+
+      <!-- Main wings -->
+      <path d="
+        M54 48
+        L5 68
+        Q1 72 8 76
+        L48 70
+        L54 108
+        L27 130
+        Q23 135 31 136
+        L58 124
+        L62 124
+        L89 136
+        Q97 135 93 130
+        L66 108
+        L72 70
+        L112 76
+        Q119 72 115 68
+        L66 48
+        Z"
+        fill="#f5f5f3"
+        stroke="#b8c5d0"
+        stroke-width="1.5"/>
+
+      <!-- Twin engines -->
+      <ellipse cx="31" cy="81" rx="8" ry="17"
+        fill="#26394b" stroke="#d6dce0" stroke-width="2"/>
+      <ellipse cx="89" cy="81" rx="8" ry="17"
+        fill="#26394b" stroke="#d6dce0" stroke-width="2"/>
+
+      <!-- Engine highlights -->
+      <ellipse cx="31" cy="81" rx="3" ry="11" fill="#7d8b97"/>
+      <ellipse cx="89" cy="81" rx="3" ry="11" fill="#7d8b97"/>
+
+      <!-- Fuselage -->
+      <path d="
+        M60 5
+        Q67 12 67 28
+        L68 107
+        L64 151
+        Q62 160 60 165
+        Q58 160 56 151
+        L52 107
+        L53 28
+        Q53 12 60 5
+        Z"
+        fill="#ffffff"
+        stroke="#c5cbd1"
+        stroke-width="1.5"/>
+
+      <!-- Emirates red fuselage stripe -->
+      <path d="
+        M54 38
+        L66 38
+        L66 105
+        L63 148
+        L60 158
+        L57 148
+        L54 105
+        Z"
+        fill="#b51f32"/>
+
+      <!-- Gold detail -->
+      <path d="
+        M55 41 L65 41
+        M55 105 L65 105"
+        stroke="#d9b56d"
+        stroke-width="2"/>
+
+      <!-- Tail -->
+      <path d="
+        M54 127
+        L24 145
+        Q20 148 27 150
+        L57 143
+        L63 143
+        L93 150
+        Q100 148 96 145
+        L66 127
+        Z"
+        fill="#ffffff"
+        stroke="#b8c5d0"
+        stroke-width="1.5"/>
+
+      <!-- Red tail accent -->
+      <path d="
+        M27 146 L57 132
+        L57 141 L31 149 Z"
+        fill="#b51f32"/>
+
+      <!-- Cockpit windows -->
+      <path d="
+        M56 13 Q60 9 64 13
+        L64 20 L56 20 Z"
+        fill="#273e54"/>
+
+      <!-- Emirates-inspired gold mark -->
+      <path d="M57 52 L63 52 L63 55 L57 55 Z"
+        fill="#d9b56d"/>
+
+    </svg>
+  `;
+
+  const badge=document.createElement("div");
+  badge.textContent=d.daylight?"DAY":"NIGHT";
+  badge.style.marginTop="3px";
+  badge.style.padding="3px 7px";
+  badge.style.borderRadius="8px";
+  badge.style.fontSize="9px";
+  badge.style.fontWeight="800";
+  badge.style.letterSpacing="1px";
+  badge.style.color=d.daylight?"#071426":"#ffffff";
+  badge.style.background=d.daylight?"#f4d28b":"#24415d";
+  badge.style.border="1px solid "+(d.daylight?"#ffe5a5":"#4bd7e8");
+  badge.style.boxShadow="0 0 10px #0008";
+
+  const flightLabel=document.createElement("div");
+  flightLabel.textContent=d.number;
+  flightLabel.style.marginTop="3px";
+  flightLabel.style.fontSize="10px";
+  flightLabel.style.fontWeight="800";
+  flightLabel.style.color="#ffffff";
+  flightLabel.style.textShadow="0 1px 5px #000";
+
+  el.appendChild(plane);
+  el.appendChild(badge);
+  el.appendChild(flightLabel);
+
+  el.title=d.number+" · "+d.origin+" → "+d.destination+
+    " · "+(d.daylight?"DAY":"NIGHT");
+
+  return el;
 }
 
 // =====================================================
@@ -469,10 +592,15 @@ function calculateBearing(startLat,startLng,endLat,endLng) {
 }
 
 // =====================================================
-// SUN POSITION / DAY NIGHT
+// SUN POSITION
+// Returns solar declination and subsolar longitude.
 // =====================================================
 
-function isDaylight(lat,lng,date=new Date()) {
+function normalizeLongitude(value) {
+  return ((value+180)%360+360)%360-180;
+}
+
+function sunPosition(date=new Date()) {
   const rad=Math.PI/180;
 
   const jd=date.getTime()/86400000+2440587.5;
@@ -484,16 +612,12 @@ function isDaylight(lat,lng,date=new Date()) {
   const meanAnomaly=
     (357.52911+t*(35999.05029-0.0001537*t))*rad;
 
-  const eccentricity=
-    0.016708634-t*(0.000042037+0.0000001267*t);
-
   const equationCenter=
     Math.sin(meanAnomaly)*(1.914602-t*(0.004817+0.000014*t))+
     Math.sin(2*meanAnomaly)*(0.019993-0.000101*t)+
     Math.sin(3*meanAnomaly)*0.000289;
 
   const trueLongitude=meanLongitude+equationCenter;
-
   const omega=125.04-1934.136*t;
 
   const apparentLongitude=
@@ -503,8 +627,8 @@ function isDaylight(lat,lng,date=new Date()) {
     23.439291-0.0130042*t+
     0.00256*Math.cos(omega*rad);
 
-  const obliquityRad=obliquity*rad;
   const lambda=apparentLongitude*rad;
+  const obliquityRad=obliquity*rad;
 
   const declination=Math.asin(
     Math.sin(obliquityRad)*Math.sin(lambda)
@@ -515,30 +639,116 @@ function isDaylight(lat,lng,date=new Date()) {
     Math.cos(lambda)
   );
 
-  const utcHours=
-    date.getUTCHours()+
-    date.getUTCMinutes()/60+
-    date.getUTCSeconds()/3600;
-
   const gmst=(
     280.46061837+
     360.98564736629*(jd-2451545)+
     0.000387933*t*t-
     t*t*t/38710000
-  )%360;
+  );
 
-  const hourAngle=
-    ((gmst+lng-rightAscension/rad+540)%360-180)*rad;
+  const gmstDegrees=((gmst%360)+360)%360;
+  const rightAscensionDegrees=rightAscension/rad;
+
+  const subsolarLongitude=normalizeLongitude(
+    rightAscensionDegrees-gmstDegrees
+  );
+
+  return {
+    declination:declination/rad,
+    longitude:subsolarLongitude
+  };
+}
+
+// =====================================================
+// DAY / NIGHT AT AIRCRAFT POSITION
+// =====================================================
+
+function isDaylight(lat,lng,date=new Date()) {
+  const sun=sunPosition(date);
+  const rad=Math.PI/180;
 
   const latitude=lat*rad;
+  const declination=sun.declination*rad;
+
+  const hourAngle=normalizeLongitude(
+    lng-sun.longitude
+  )*rad;
 
   const solarAltitude=Math.asin(
     Math.sin(latitude)*Math.sin(declination)+
     Math.cos(latitude)*Math.cos(declination)*Math.cos(hourAngle)
   );
 
-  // Sun above the astronomical horizon.
   return solarAltitude>0;
+}
+
+// =====================================================
+// NIGHT HEMISPHERE POLYGON
+// Draws the dark half of the Earth.
+// The boundary follows the solar terminator.
+// =====================================================
+
+function destinationPoint(lat,lng,bearing,distance) {
+  const rad=Math.PI/180;
+  const deg=180/Math.PI;
+
+  const phi1=lat*rad;
+  const lambda1=lng*rad;
+  const theta=bearing*rad;
+  const delta=distance*rad;
+
+  const sinPhi2=
+    Math.sin(phi1)*Math.cos(delta)+
+    Math.cos(phi1)*Math.sin(delta)*Math.cos(theta);
+
+  const phi2=Math.asin(
+    Math.max(-1,Math.min(1,sinPhi2))
+  );
+
+  const y=Math.sin(theta)*Math.sin(delta)*Math.cos(phi1);
+
+  const x=Math.cos(delta)-Math.sin(phi1)*Math.sin(phi2);
+
+  const lambda2=lambda1+Math.atan2(y,x);
+
+  return {
+    lat:phi2*deg,
+    lng:normalizeLongitude(lambda2*deg)
+  };
+}
+
+function createNightPolygon(date=new Date()) {
+  const sun=sunPosition(date);
+
+  // The centre of the night hemisphere is opposite the Sun.
+  const nightLat=-sun.declination;
+  const nightLng=normalizeLongitude(sun.longitude+180);
+
+  const ring=[];
+  const steps=180;
+
+  // 90 degrees from the anti-solar point gives the terminator.
+  for (let i=0;i<=steps;i++) {
+    const bearing=i/steps*360;
+
+    const point=destinationPoint(
+      nightLat,
+      nightLng,
+      bearing,
+      90
+    );
+
+    ring.push([point.lng,point.lat]);
+  }
+
+  return [{
+    type:"Feature",
+    properties:{name:"Night"},
+    geometry:{
+      type:"Polygon",
+      coordinates:[ring]
+    }
+  }];
 }
 
 // =====================================================
@@ -564,7 +774,6 @@ function focusOnFlight(flight,origin,destination) {
 
   const key=flight.number+"-"+flight.start.getTime();
 
-  // Do not reset the user's manual zoom every 30 seconds.
   if (globeFocusKey===key) return;
 
   globeFocusKey=key;
@@ -584,7 +793,6 @@ function focusOnFlight(flight,origin,destination) {
     destination.lng
   );
 
-  // Adapt zoom to route length.
   const altitude=Math.max(
     0.48,
     Math.min(1.75,0.48+distance/115)
@@ -605,6 +813,7 @@ function updateGlobe() {
   if (!globeInstance) return;
 
   const now=Date.now();
+  const currentDate=new Date(now);
 
   const visibleFlights=globeFlights.filter(f=>
     f.end.getTime()>now-6*60*60*1000
@@ -688,6 +897,7 @@ function updateGlobe() {
         fraction
       );
 
+      // Bearing from current aircraft position to destination.
       const heading=calculateBearing(
         position.lat,
         position.lng,
@@ -698,7 +908,7 @@ function updateGlobe() {
       const daylight=isDaylight(
         position.lat,
         position.lng,
-        new Date(now)
+        currentDate
       );
 
       planes.push({
@@ -727,6 +937,11 @@ function updateGlobe() {
   }
 
   const airportList=[...airports.values()];
+
+  // Update the night side of the Earth.
+  globeInstance.polygonsData(
+    createNightPolygon(currentDate)
+  );
 
   globeInstance
     .pointsData(airportList)
@@ -786,6 +1001,7 @@ function renderGlobe(flights) {
     clearInterval(globeUpdateInterval);
   }
 
+  // Refresh aircraft position and solar terminator every 30 seconds.
   globeUpdateInterval=setInterval(updateGlobe,30000);
 
   requestAnimationFrame(()=>{
@@ -913,7 +1129,6 @@ function render(flights) {
 
   const content=$("#content");
 
-  // Update globe with all roster flights.
   renderGlobe(flights);
 
   if (!next) {
