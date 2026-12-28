@@ -1913,7 +1913,7 @@ async function loadHotelData(){
 function hotelValues(row){return {hotel:row?.hotel_name||'',address:row?.address||'',phone:row?.phone||'',wake:row?.wake_time||'',pickup:row?.pickup_time||'',pickupPlace:row?.pickup_place||'',notes:row?.notes||''};}
 function safeVal(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function fetchAdsb(callsign){
-  const url=`${SUPABASE_URL}/functions/v1/adsb-proxy?callsign=${encodeURIComponent(callsign)}`;
+  const url=`${SUPABASE_URL}/functions/v1/dynamic-function?callsign=${encodeURIComponent(callsign)}`;
   const r=await fetch(url,{headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`}});
   if(!r.ok)throw new Error(`Proxy ADS-B indisponible (${r.status})`);
   return await r.json();
@@ -1922,7 +1922,7 @@ function stopAdsb(){if(adsbTimer){clearInterval(adsbTimer);adsbTimer=null;}adsbC
 async function updateAdsb(flight){
   const panel=document.getElementById('adsbLivePanel');if(!panel)return;
   if(!flight){stopAdsb();panel.innerHTML='<div class="small">Aucun vol en cours — données ADS-B en attente.</div>';return;}
-  const callsign=flight.number.replace(/[^A-Z0-9]/g,'');
+  const callsign=flight.number.replace(/^EK/i,'UAE').replace(/[^A-Z0-9]/g,'');
   panel.innerHTML='<div class="small">Recherche du signal ADS-B pour '+safeVal(callsign)+'…</div>';
   try{
     const data=await fetchAdsb(callsign);const ac=(data.ac||[]).filter(a=>(a.flight||'').trim().replace(/\s/g,'').toUpperCase()===callsign.toUpperCase());
