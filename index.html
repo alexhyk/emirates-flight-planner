@@ -436,6 +436,15 @@ input[type=email],input[type=password] {
 .roster-route{color:#f4f7fb}
 .roster-duration{color:#9aaec4}
 
+
+.rotation-route{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.rotation-route-row{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:start;gap:10px;padding:10px 0}
+.rotation-route-row+.rotation-route-row{border-top:1px solid var(--line)}
+.rotation-number{color:var(--gold);font-weight:800;font-size:13px;letter-spacing:.08em;padding-top:2px}
+.rotation-codes{line-height:1.9;overflow-wrap:anywhere}
+.rotation-codes strong{color:var(--gold)!important}
+.rotation-codes .route-arrow{color:#55d5e8!important;font-weight:800}
+
 </style>
 </head>
 
@@ -547,7 +556,7 @@ input[type=email],input[type=password] {
 
 <script src="https://unpkg.com/globe.gl"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 
 </body>
 </html>

@@ -1521,23 +1521,9 @@ function durationLabel(milliseconds) {
 }
 
 function localNightCount(start,end,airport) {
-  const tz=airportDB[airport]?.tz || "UTC";
-  const parts=date=>{
-    const values=Object.fromEntries(
-      new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date)
-        .map(p=>[p.type,p.value])
-    );
-    return `${values.year}-${values.month}-${values.day}`;
-  };
-  let count=0;
-  const cursor=new Date(start);
-  cursor.setUTCHours(12,0,0,0);
-  const last=parts(end);
-  for(let i=0;i<10 && parts(cursor)!==last;i++) {
-    cursor.setUTCDate(cursor.getUTCDate()+1);
-    if(parts(cursor)!==last) count++;
-  }
-  return Math.max(0,count);
+  // Une nuit est comptabilisée par tranche complète de 20 h sur place.
+  const elapsed=Math.max(0,end-start);
+  return Math.floor(elapsed/(20*60*60*1000));
 }
 
 function renderRosterViews(flights,dateOpts,timeOpts) {
@@ -1563,8 +1549,28 @@ function renderRosterViews(flights,dateOpts,timeOpts) {
   const returnToDubaiLabel=nextDubaiArrival
     ? durationLabel(nextDubaiArrival.end-now)
     : "Non planifié";
-  const route=flights.length ? [flights[0].origin,...flights.map(f=>f.destination)].filter((code,i,a)=>i===0||code!==a[i-1]) : [];
-  const routeHTML=route.map((code,i)=>`${i?'<span class="route-arrow">→</span>':''}<strong>${code}</strong>`).join(" ");
+  // Regrouper les secteurs en rotations : une rotation part de DXB
+  // et se termine au prochain retour à DXB (secteurs intermédiaires inclus).
+  const rotations=[];
+  let activeRotation=null;
+  flights.forEach(flight=>{
+    const origin=String(flight.origin||"").trim().toUpperCase();
+    const destination=String(flight.destination||"").trim().toUpperCase();
+    if(!activeRotation) activeRotation={codes:[origin],flights:[]};
+    if(activeRotation.codes[activeRotation.codes.length-1]!==origin) activeRotation.codes.push(origin);
+    activeRotation.codes.push(destination);
+    activeRotation.flights.push(flight);
+    if(destination==="DXB") {
+      rotations.push(activeRotation);
+      activeRotation=null;
+    }
+  });
+  if(activeRotation && activeRotation.flights.length) rotations.push(activeRotation);
+  const routeHTML=rotations.map((rotation,index)=>`
+    <div class="rotation-route-row">
+      <span class="rotation-number">${String(index+1).padStart(2,"0")}</span>
+      <span class="rotation-codes">${rotation.codes.map((code,i)=>`${i?'<span class="route-arrow">→</span> ':''}<strong>${code}</strong>`).join(" ")}</span>
+    </div>`).join("");
 
   const interstitials=new Map();
   [...layovers.map(s=>({...s,kind:"layover"})),...turnarounds.map(s=>({...s,kind:"turnaround"}))]
