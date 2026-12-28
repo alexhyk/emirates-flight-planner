@@ -336,6 +336,17 @@ input[type=email],input[type=password] {
   }
 }
 
+/* V4.6 — rotation-first navigation */
+.efp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:sticky;top:0;z-index:20;padding:8px 0 12px;background:linear-gradient(180deg,#071426 78%,transparent)}
+.efp-tab{background:#102943;color:var(--muted);border:1px solid var(--line);border-radius:13px;padding:12px 8px;font-size:14px;font-weight:800}
+.efp-tab.is-active{background:var(--gold);color:#071426;border-color:var(--gold)}
+.efp-panel{display:none}.efp-panel.is-active{display:block}
+.rotation-card .flight-code{color:var(--gold)}
+.rotation-detail-flight{padding:18px 0;border-bottom:1px solid var(--line)}
+.rotation-detail-flight:last-child{border-bottom:0}
+.rotation-detail-flight .flight-code{color:var(--gold)}
+.rotation-layover{margin:12px 0 16px}
+
 /* V4.4 — interactive flight planner */
 :root { --flight-accent:#55d9ec; --gold:#d8b66b; }
 .flightno,.flight-time,.flight-duration { color:var(--flight-accent)!important; }
@@ -489,7 +500,7 @@ input[type=email],input[type=password] {
 
 <script src="https://unpkg.com/globe.gl"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=46"></script>
 
 </body>
 </html>
