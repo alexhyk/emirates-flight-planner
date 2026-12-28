@@ -511,9 +511,66 @@ input[type=email],input[type=password] {
 
 </main>
 
-<script src="https://unpkg.com/globe.gl"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=46"></script>
+<script>
+(function () {
+  const status = document.getElementById("status");
+
+  function showStartupError(message) {
+    if (status) {
+      status.textContent = message;
+      status.style.color = "#ffb4a9";
+    }
+  }
+
+  function loadScript(url) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = url;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Échec du chargement : " + url));
+      document.head.appendChild(script);
+    });
+  }
+
+  // Globe is optional: the flight planner must still start if this CDN is unavailable.
+  loadScript("https://unpkg.com/globe.gl").catch(error => {
+    console.warn("Globe 3D indisponible :", error);
+  });
+
+  async function startApp() {
+    try {
+      try {
+        await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+      } catch (firstError) {
+        console.warn("Premier CDN Supabase indisponible, essai du CDN de secours.", firstError);
+        await loadScript("https://unpkg.com/@supabase/supabase-js@2");
+      }
+
+      if (!window.supabase || typeof window.supabase.createClient !== "function") {
+        throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
+      }
+
+      await loadScript("app.js?v=47");
+    } catch (error) {
+      console.error("Erreur au démarrage de Titou Finder :", error);
+      showStartupError(
+        "Démarrage impossible : connexion à Supabase indisponible. " +
+        "Vérifie la connexion internet puis recharge l’application. (" +
+        (error && error.message ? error.message : "erreur inconnue") + ")"
+      );
+    }
+  }
+
+  window.addEventListener("error", event => {
+    console.error("Erreur JavaScript :", event.error || event.message);
+    if (status && status.textContent === "Initialisation…") {
+      showStartupError("Erreur JavaScript au démarrage. Recharge l’application et vérifie les fichiers publiés.");
+    }
+  });
+
+  startApp();
+})();
+</script>
 
 </body>
 </html>
