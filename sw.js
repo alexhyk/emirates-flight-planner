@@ -1,5 +1,5 @@
 
-const CACHE = "emirates-flight-planner-v4-5-layovers";
+const CACHE = "emirates-flight-planner-v4-4";
 
 self.addEventListener("install", event => {
   self.skipWaiting();
