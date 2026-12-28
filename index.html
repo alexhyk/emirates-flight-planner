@@ -412,6 +412,19 @@ input[type=email],input[type=password] {
 .edit-field textarea { min-height:70px; resize:vertical; }
 @media(max-width:480px){ .metrics{gap:7px}.metric{padding:11px 8px}.metric .value{font-size:17px}.destination-photo{height:150px}.detail-sheet{padding:15px 14px 28px}.airport-code{font-size:25px} }
 
+
+/* V4.7.2 — visual hierarchy, visible flight-time total and rotation shortcuts */
+.brand{font-size:19px;font-weight:900;letter-spacing:.14em;color:#f0cf79;text-shadow:0 1px 10px rgba(240,207,121,.18)}
+.detail-sheet .airport-box{background:#18344d;border-color:#58758d}
+.detail-sheet .rotation-detail-flight .pill{color:#f7fbff;font-weight:800;font-size:14px;border-color:#54718a;background:rgba(7,20,38,.22)}
+.metric .value{font-size:clamp(15px,4vw,20px);font-weight:900;line-height:1.2;overflow-wrap:anywhere;color:#f7fbff}
+.rotation-preview-button{width:100%;display:grid;text-align:left;background:transparent;color:inherit;border:0;border-radius:12px;padding:14px 0;margin:0;cursor:pointer}
+.rotation-preview-button:active{transform:scale(.99)}
+.rotation-preview-button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.rotation-preview-button strong{font-size:18px}
+.rotation-preview-button .rotation-route{font-size:16px}
+@media(max-width:480px){.brand{font-size:18px}.metric .value{font-size:15px}.rotation-preview-button .rotation-route{font-size:15px}}
+
 </style>
 </head>
 
@@ -550,7 +563,7 @@ input[type=email],input[type=password] {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=47");
+      await loadScript("app.js?v=48");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(

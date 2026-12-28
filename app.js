@@ -32,7 +32,7 @@ let countdownInterval = null;
 let globeInstance = null;
 let globeFlights = [];
 let globeUpdateInterval = null;
-let globeFocusKey = null;
+let globeFocusKey = null; let globeShowAllFlights = false;
 
 // Weather
 let weatherInterval = null;
@@ -1264,6 +1264,46 @@ function updateGlobe() {
     createNightPolygon(currentDate)
   );
 
+  // On the "Mes vols" tab, display every recognized roster sector.
+  if (globeShowAllFlights) {
+    const airportByCode = new Map();
+    const allArcs = [];
+    for (const flight of globeFlights) {
+      const origin = airportDB[flight.origin];
+      const destination = airportDB[flight.destination];
+      if (!origin || !destination ||
+          !Number.isFinite(origin.lat) || !Number.isFinite(origin.lng) ||
+          !Number.isFinite(destination.lat) || !Number.isFinite(destination.lng)) continue;
+      for (const [code, data] of [[flight.origin, origin], [flight.destination, destination]]) {
+        if (!airportByCode.has(code)) {
+          airportByCode.set(code, {
+            type:"airport", code, lat:data.lat, lng:data.lng,
+            country:data.country, isoCountry:data.isoCountry
+          });
+        }
+      }
+      allArcs.push({
+        startLat:origin.lat, startLng:origin.lng,
+        endLat:destination.lat, endLng:destination.lng
+      });
+    }
+    const allAirports = [...airportByCode.values()];
+    globeInstance
+      .pointsData(allAirports)
+      .labelsData([])
+      .arcsData(allArcs)
+      .htmlElementsData(allAirports);
+    if (globeFocusKey !== "all-roster-flights" && allAirports.length) {
+      globeFocusKey = "all-roster-flights";
+      const avgLat = allAirports.reduce((sum,p)=>sum+p.lat,0)/allAirports.length;
+      const avgLng = allAirports.reduce((sum,p)=>sum+p.lng,0)/allAirports.length;
+      globeInstance.pointOfView({lat:avgLat,lng:avgLng,altitude:2.2},1200);
+    }
+    const subtitle=$("#globeSubtitle");
+    if (subtitle) subtitle.textContent = `${allArcs.length} VOLS · TOUTES LES ROTATIONS`;
+    return;
+  }
+
   if (!activeFlight) {
     globeInstance
       .pointsData([])
@@ -1803,6 +1843,7 @@ function cityName(code){return cityNames[code]||code;}
 function readStore(key){try{return JSON.parse(localStorage.getItem(key)||"{}")}catch(e){return {}}}
 function writeStore(key,obj){localStorage.setItem(key,JSON.stringify(obj));}
 function durationText(ms){const m=Math.max(0,Math.round(ms/60000));const d=Math.floor(m/1440),h=Math.floor(m%1440/60),r=m%60;return [d?`${d} j`:"",h?`${h} h`:"",r?`${r} min`:""] .filter(Boolean).join(" ")||"0 min";}
+function totalFlightTimeText(flights){const minutes=flights.reduce((sum,f)=>{const ms=Number(f.end)-Number(f.start);return sum+(Number.isFinite(ms)&&ms>0?Math.round(ms/60000):0);},0);const hours=Math.floor(minutes/60),mins=minutes%60;return hours?`${hours} h ${String(mins).padStart(2,"0")} min`:`${mins} min`; }
 function nightCount(ms){return Math.floor(ms/(20*3600000));}
 const BASE_AIRPORTS = new Set(["DXB","DWC"]);
 const isBase = code => BASE_AIRPORTS.has(code);
@@ -1837,10 +1878,11 @@ function render(flights){
  const destinationHTML=dests.map(code=>{const fs=flights.filter(f=>f.origin===code||f.destination===code),photo=cityPhotos[code]||"",total=fs.reduce((s,f)=>s+f.end-f.start,0);const ls=flights.map((f,idx)=>layoverBetween(f,flights[idx+1])).filter(l=>l&&isHotelLayover(l)&&l.code===code),n=ls.reduce((s,l)=>s+nightCount(l.ms),0);return `<section class="card destination-card"><img class="destination-photo" src="${photo}" alt="Vue de ${cityName(code)}" loading="lazy" onerror="this.style.display='none'"><div class="destination-body"><div class="destination-title">${cityName(code)} · ${code}</div><div class="metrics" style="margin-top:12px"><div class="metric"><div class="label">VOLS</div><div class="value">${fs.length}</div></div><div class="metric"><div class="label">NUITS</div><div class="value">${n}</div></div><div class="metric"><div class="label">TEMPS DE VOL</div><div class="value">${durationText(total)}</div></div></div></div></section>`}).join("");
  const layovers=[];flights.forEach((f,i)=>{const l=layoverBetween(f,flights[i+1]);if(l&&isHotelLayover(l))layovers.push({lay:l,next:flights[i+1]});});
  const layoverHTML=layovers.length?layovers.map(({lay},i)=>`<button class="layover-link escale-card" type="button" data-escale-index="${i}"><strong>☾ ESCALE · ${lay.code} · ${cityName(lay.code)}</strong><small>${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s) · Voir hôtel / wake-up / pick-up</small></button>`).join(""):'<div class="empty">Aucune escale à l’étranger détectée.</div>';
- const homeHTML=`<section class="card"><div class="label">PROCHAIN VOL</div><div class="flight-heading"><div><div class="flightno">${next.number}</div><div class="route">${next.origin} → ${next.destination}</div></div>${weatherHTML(next.destination)}</div><div class="divider"></div><div class="grid"><div><div class="small">DÉPART · ${next.origin}</div><b>${airportTime(next.start,next.origin,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</b><div class="small">HEURE À DUBAÏ · ${airportTime(next.start,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div><div><div class="small">ARRIVÉE · ${next.destination}</div><b>${airportTime(next.end,next.destination,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</b><div class="small">HEURE À DUBAÏ · ${airportTime(next.end,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div></div><div class="small" style="margin-top:14px">Départ dans ${durationText(next.start-now)}</div>${isBase(next.origin)?`<div class="home-prep"><div><span>LEAVE HOME</span><strong>${airportTime(new Date(next.start.getTime()-140*60000),next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</strong></div><div><span>BRIEFING START</span><strong>${airportTime(new Date(next.start.getTime()-83*60000),next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</strong></div></div>`:""}</section><section class="card"><div class="label">APERÇU DES ROTATIONS</div><div class="rotation-list">${rotations.map((g,i)=>{const route=rotationRoute(g),code=route.find(c=>!isBase(c))||g.flights[0].destination;return `<div class="rotation-row rotation-preview"><img src="${cityPhotos[code]||""}" alt="${cityName(code)}" onerror="this.style.display='none'"><div><strong>${cityName(code)}</strong><div class="rotation-route">${route.join(' <span class="arrow">→</span> ')}</div></div></div>`}).join("")}</div><div class="metrics" style="margin-top:16px"><div class="metric"><div class="label">VOLS</div><div class="value">${flights.length}</div></div><div class="metric"><div class="label">NUITS À L’ÉTRANGER</div><div class="value">${nights}</div></div><div class="metric"><div class="label">TEMPS DE VOL</div><div class="value">${durationText(totalMs)}</div></div></div></section>`;
+ const homeHTML=`<section class="card"><div class="label">PROCHAIN VOL</div><div class="flight-heading"><div><div class="flightno">${next.number}</div><div class="route">${next.origin} → ${next.destination}</div></div>${weatherHTML(next.destination)}</div><div class="divider"></div><div class="grid"><div><div class="small">DÉPART · ${next.origin}</div><b>${airportTime(next.start,next.origin,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</b><div class="small">HEURE À DUBAÏ · ${airportTime(next.start,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div><div><div class="small">ARRIVÉE · ${next.destination}</div><b>${airportTime(next.end,next.destination,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</b><div class="small">HEURE À DUBAÏ · ${airportTime(next.end,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div></div><div class="small" style="margin-top:14px">Départ dans ${durationText(next.start-now)}</div>${isBase(next.origin)?`<div class="home-prep"><div><span>LEAVE HOME</span><strong>${airportTime(new Date(next.start.getTime()-140*60000),next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</strong></div><div><span>BRIEFING START</span><strong>${airportTime(new Date(next.start.getTime()-83*60000),next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</strong></div></div>`:""}</section><section class="card"><div class="label">APERÇU DES ROTATIONS</div><div class="rotation-list">${rotations.map((g,i)=>{const route=rotationRoute(g),code=route.find(c=>!isBase(c))||g.flights[0].destination;return `<button class="rotation-row rotation-preview rotation-preview-button" type="button" data-preview-rotation="${i}" aria-label="Afficher les vols de la rotation ${cityName(code)}"><img src="${cityPhotos[code]||""}" alt="${cityName(code)}" onerror="this.style.display='none'"><div><strong>${cityName(code)}</strong><div class="rotation-route">${route.join(' <span class="arrow">→</span> ')}</div></div></button>`}).join("")}</div><div class="metrics" style="margin-top:16px"><div class="metric"><div class="label">VOLS</div><div class="value">${flights.length}</div></div><div class="metric"><div class="label">NUITS À L’ÉTRANGER</div><div class="value">${nights}</div></div><div class="metric"><div class="label">TEMPS DE VOL</div><div class="value">${totalFlightTimeText(flights)}</div></div></div></section>`;
  content.innerHTML=`<nav class="efp-tabs" role="tablist"><button class="efp-tab is-active" data-tab="home" role="tab" aria-selected="true">Accueil</button><button class="efp-tab" data-tab="flights" role="tab" aria-selected="false">Mes vols</button><button class="efp-tab" data-tab="stops" role="tab" aria-selected="false">Escales</button></nav><section class="efp-panel is-active" data-panel="home">${homeHTML}</section><section class="efp-panel" data-panel="flights"><section class="card"><div class="label">MES VOLS · ${rotations.length} ROTATION(S)</div>${rotationHTML}</section></section><section class="efp-panel" data-panel="stops"><section class="card"><div class="label">ESCALES · ${layovers.length}</div>${layoverHTML}</section><section class="card"><div class="label">DESTINATIONS</div><div class="destination-list">${destinationHTML}</div></section></section>`;
- content.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{content.querySelectorAll("[data-tab]").forEach(b=>{const on=b===btn;b.classList.toggle("is-active",on);b.setAttribute("aria-selected",String(on));});content.querySelectorAll("[data-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.panel===btn.dataset.tab));}));
+ content.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{content.querySelectorAll("[data-tab]").forEach(b=>{const on=b===btn;b.classList.toggle("is-active",on);b.setAttribute("aria-selected",String(on));});content.querySelectorAll("[data-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.panel===btn.dataset.tab));globeShowAllFlights=btn.dataset.tab==="flights";updateGlobe();}));
  content.querySelectorAll("[data-rotation-index]").forEach(el=>{const open=()=>openRotation(rotations[Number(el.dataset.rotationIndex)]);el.addEventListener("click",open);el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}})});
+ content.querySelectorAll("[data-preview-rotation]").forEach(el=>el.addEventListener("click",()=>{const i=Number(el.dataset.previewRotation);const tab=content.querySelector('[data-tab="flights"]');if(tab)tab.click();if(rotations[i])openRotation(rotations[i]);}));
  content.querySelectorAll("[data-escale-index]").forEach(el=>el.addEventListener("click",()=>{const item=layovers[Number(el.dataset.escaleIndex)];if(item)openLayover(item.lay,item.next);}));
  if(active)startLandingCountdown();startWeatherUpdates();
 }
