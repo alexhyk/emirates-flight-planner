@@ -414,7 +414,7 @@ input[type=email],input[type=password] {
 
 
 /* V4.7.2 — visual hierarchy, visible flight-time total and rotation shortcuts */
-.brand{font-size:19px;font-weight:900;letter-spacing:.14em;color:#f0cf79;text-shadow:0 1px 10px rgba(240,207,121,.18)}
+.brand{font-size:25px;font-weight:950;letter-spacing:.12em;color:#ffe7a3;text-shadow:0 2px 16px rgba(255,224,150,.38)}
 .detail-sheet .airport-box{background:#18344d;border-color:#58758d}
 .detail-sheet .rotation-detail-flight .pill{color:#f7fbff;font-weight:800;font-size:14px;border-color:#54718a;background:rgba(7,20,38,.22)}
 .metric .value{font-size:clamp(15px,4vw,20px);font-weight:900;line-height:1.2;overflow-wrap:anywhere;color:#f7fbff}
@@ -423,7 +423,25 @@ input[type=email],input[type=password] {
 .rotation-preview-button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 .rotation-preview-button strong{font-size:18px}
 .rotation-preview-button .rotation-route{font-size:16px}
-@media(max-width:480px){.brand{font-size:18px}.metric .value{font-size:15px}.rotation-preview-button .rotation-route{font-size:15px}}
+@media(max-width:480px){.brand{font-size:23px;letter-spacing:.1em}.metric .value{font-size:15px}.rotation-preview-button .rotation-route{font-size:15px}}
+
+
+/* V4.7.3 — return ETA, preview layover shortcuts and stronger title */
+.home-countdowns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.countdown-box{min-width:0;background:#0d2439;border:1px solid #34536d;border-radius:14px;padding:12px}
+.countdown-label{display:block;color:var(--muted);font-size:10px;font-weight:900;letter-spacing:.1em;margin-bottom:6px}
+.countdown-box>strong{display:block;color:#f4f8fc;font-size:15px;line-height:1.35}
+.return-countdown-box{border-color:#6b5b39;background:#182d42}
+.return-arrival-label{display:block;color:var(--gold);font-size:10px;font-weight:900;letter-spacing:.09em;margin-top:8px}
+.return-arrival-time{display:block;color:#ffe7a3;font-size:27px;line-height:1.1;margin-top:2px}
+.return-arrival-date{display:block;color:#d4e2ef;font-size:12px;margin-top:4px}
+.rotation-total-time{color:#f4f8fc}
+.rotation-preview-wrap{border-bottom:1px solid var(--line);padding-bottom:8px}
+.rotation-preview-wrap:last-child{border-bottom:0}
+.preview-layover-link{display:block;width:100%;text-align:left;margin:0 0 6px 96px;width:calc(100% - 96px);background:#0d2439;color:#f1d38b;border:1px solid #574c32;border-radius:9px;padding:8px 10px;font-size:12px;font-weight:800}
+.flight-weather{cursor:pointer;touch-action:manipulation}
+.flight-weather:active{opacity:.72}
+@media(max-width:480px){.home-countdowns{gap:7px}.countdown-box{padding:10px 8px}.countdown-box>strong{font-size:13px}.return-arrival-time{font-size:24px}.preview-layover-link{margin-left:96px;width:calc(100% - 96px);font-size:11px}}
 
 </style>
 </head>
@@ -563,7 +581,7 @@ input[type=email],input[type=password] {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=48");
+      await loadScript("app.js?v=49");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
