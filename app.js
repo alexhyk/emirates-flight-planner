@@ -1510,6 +1510,85 @@ function weatherHTML(code) {
 // RENDER FLIGHTS
 // =====================================================
 
+function durationLabel(milliseconds) {
+  const minutes=Math.max(0,Math.round(milliseconds/60000));
+  const days=Math.floor(minutes/1440);
+  const hours=Math.floor((minutes%1440)/60);
+  const mins=minutes%60;
+  if (days) return `${days} j ${hours} h`;
+  if (hours) return `${hours} h ${mins} min`;
+  return `${mins} min`;
+}
+
+function renderRosterViews(flights,dateOpts,timeOpts) {
+  const rosterHTML=flights.map((flight,index)=>`
+    <article class="roster-flight">
+      <div class="roster-index">${String(index+1).padStart(2,"0")}</div>
+      <div class="roster-main">
+        <div class="roster-flight-top"><strong>${flight.number}</strong><span>${airportTime(flight.start,flight.origin,dateOpts)}</span></div>
+        <div class="roster-route">${flight.origin} <span>→</span> ${flight.destination}</div>
+        <div class="roster-times">${airportTime(flight.start,flight.origin,timeOpts)} – ${airportTime(flight.end,flight.destination,timeOpts)}</div>
+      </div>
+      <div class="roster-duration">${durationLabel(flight.end-flight.start)}</div>
+    </article>
+  `).join("");
+
+  const layovers=[];
+  for (let i=0;i<flights.length-1;i++) {
+    const current=flights[i], next=flights[i+1];
+    const gap=next.start-current.end;
+    if (gap>2*60*60*1000 && current.destination===next.origin) {
+      layovers.push({airport:current.destination,start:current.end,end:next.start,gap});
+    }
+  }
+
+  const layoverHTML=layovers.length ? layovers.map((stay,index)=>`
+    <article class="layover-card">
+      <div class="label">ESCALE ${index+1}</div>
+      <div class="layover-airport">${stay.airport}</div>
+      <div class="meta">Arrivée : ${airportTime(stay.start,stay.airport,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</div>
+      <div class="meta">Prochain départ : ${airportTime(stay.end,stay.airport,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</div>
+      <div class="layover-duration">${durationLabel(stay.gap)} sur place</div>
+      <div class="small">Les informations hôtel et transport pourront être ajoutées dans une prochaine version.</div>
+    </article>
+  `).join("") : '<div class="empty">Aucune escale identifiable entre les vols importés.</div>';
+
+  return `
+    <nav class="planner-tabs" aria-label="Navigation du planning">
+      <button type="button" class="planner-tab is-active" data-planner-tab="dashboard">Dashboard</button>
+      <button type="button" class="planner-tab" data-planner-tab="roster">My Roster <span>${flights.length}</span></button>
+      <button type="button" class="planner-tab" data-planner-tab="layovers">Layovers <span>${layovers.length}</span></button>
+    </nav>
+    <section class="planner-panel" data-planner-panel="dashboard">__DASHBOARD_CONTENT__</section>
+    <section class="planner-panel" data-planner-panel="roster" hidden>
+      <div class="section-heading"><div class="label">UPCOMING SCHEDULE</div><div class="meta">${flights.length} secteur(s) synchronisé(s)</div></div>
+      ${rosterHTML || '<div class="empty">Aucun vol disponible.</div>'}
+    </section>
+    <section class="planner-panel" data-planner-panel="layovers" hidden>
+      <div class="section-heading"><div class="label">STAYS BETWEEN FLIGHTS</div><div class="meta">${layovers.length} escale(s) détectée(s)</div></div>
+      ${layoverHTML}
+    </section>
+  `;
+}
+
+function bindPlannerTabs() {
+  const tabs=[...document.querySelectorAll("[data-planner-tab]")];
+  const panels=[...document.querySelectorAll("[data-planner-panel]")];
+  tabs.forEach(tab=>tab.addEventListener("click",()=>{
+    const target=tab.dataset.plannerTab;
+    tabs.forEach(item=>item.classList.toggle("is-active",item===tab));
+    panels.forEach(panel=>panel.hidden=panel.dataset.plannerPanel!==target);
+    if (target!=="dashboard") {
+      if (countdownInterval) { clearInterval(countdownInterval); countdownInterval=null; }
+      if (weatherInterval) { clearInterval(weatherInterval); weatherInterval=null; }
+    } else {
+      const bar=document.getElementById("flightProgressBar");
+      if (bar) startLandingCountdown();
+      startWeatherUpdates();
+    }
+  }));
+}
+
 function render(flights) {
   if (countdownInterval) {
     clearInterval(countdownInterval);
@@ -1625,7 +1704,7 @@ function render(flights) {
       </section>
     `;
 
-  content.innerHTML=`
+  const dashboardHTML=`
     <section class="card">
       <div class="label">
         ${active?"CURRENT FLIGHT":"NEXT FLIGHT"}
@@ -1769,6 +1848,9 @@ function render(flights) {
 
     ${returnHTML}
   `;
+
+  content.innerHTML=renderRosterViews(flights,dateOpts,timeOpts).replace("__DASHBOARD_CONTENT__",dashboardHTML);
+  bindPlannerTabs();
 
   if (active) {
     startLandingCountdown();
