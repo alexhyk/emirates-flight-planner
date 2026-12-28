@@ -445,6 +445,27 @@ input[type=email],input[type=password] {
 .rotation-codes strong{color:var(--gold)!important}
 .rotation-codes .route-arrow{color:#55d5e8!important;font-weight:800}
 
+
+/* V4.5 : preparation et détails des escales */
+.flight-preparation-inline{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.flight-preparation-inline span{display:block;color:var(--muted);font-size:11px;letter-spacing:.08em;margin-bottom:5px}
+.flight-preparation-inline strong{color:#f2c66d;font-size:19px}
+.layover-detail-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:#081a2d;color:#eaf2fa;border:1px solid #24415d;border-left:4px solid var(--gold);border-radius:0 12px 12px 0;padding:13px 14px;margin-top:14px}
+.layover-detail-trigger span{display:flex;flex-direction:column;gap:5px}
+.layover-detail-trigger strong{color:var(--gold);font-size:13px;letter-spacing:.06em}
+.layover-detail-trigger small{color:var(--muted);font-size:12px;font-weight:500}
+.layover-detail-trigger b{color:var(--cyan);font-size:12px;white-space:nowrap}
+.home-layover-duration{color:var(--cyan);font-size:19px;font-weight:750;margin:10px 0}
+.layover-modal-backdrop{position:fixed;inset:0;z-index:9999;background:#020914cc;display:flex;align-items:center;justify-content:center;padding:16px}
+.layover-modal{width:min(100%,520px);max-height:90vh;overflow:auto;background:#102943;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 20px 70px #0009;position:relative}
+.layover-modal-close{position:absolute;right:14px;top:12px;background:transparent;color:#fff;border:1px solid var(--line);padding:4px 11px;font-size:22px}
+.layover-modal label{display:block;color:var(--muted);font-size:12px;margin-top:14px}
+.layover-modal input,.layover-modal textarea{display:block;width:100%;margin-top:6px;background:#071426;border:1px solid var(--line);border-radius:10px;padding:12px;color:#fff;font:inherit}
+.layover-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.layover-save{width:100%;margin-top:18px}
+.rotation-return{display:block;color:var(--cyan);font-size:11px;line-height:1.5;margin-top:6px;font-weight:650}
+@media(max-width:420px){.flight-preparation-inline{grid-template-columns:1fr 1fr}.layover-detail-trigger{align-items:flex-start;flex-direction:column}.layover-modal-grid{grid-template-columns:1fr 1fr}}
+
 </style>
 </head>
 
@@ -452,7 +473,6 @@ input[type=email],input[type=password] {
 <main>
 
 <div class="top">
-  <div class="brand">EMIRATES · FLIGHT PLANNER</div>
   <div class="pill" id="accountRole">PRIVATE</div>
 </div>
 
@@ -505,9 +525,7 @@ input[type=email],input[type=password] {
 
     <div id="globeViz"></div>
 
-    <div class="globe-footer">
-      Day / Night · Scheduled routes · Estimated aircraft positions
-    </div>
+
   </section>
 
   <section id="content">
@@ -556,7 +574,7 @@ input[type=email],input[type=password] {
 
 <script src="https://unpkg.com/globe.gl"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 
 </body>
 </html>

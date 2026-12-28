@@ -1526,6 +1526,55 @@ function localNightCount(start,end,airport) {
   return Math.floor(elapsed/(20*60*60*1000));
 }
 
+
+const LAYOVER_DETAILS_KEY="efp_layover_details_v1";
+function readLayoverDetails(key) {
+  try { return JSON.parse(localStorage.getItem(LAYOVER_DETAILS_KEY)||"{}")[key]||{}; }
+  catch(_) { return {}; }
+}
+function layoverKey(stay) {
+  return `${stay.airport}_${new Date(stay.start).toISOString().slice(0,10)}`;
+}
+function layoverDetailsCard(stay) {
+  const key=layoverKey(stay), d=readLayoverDetails(key);
+  const esc=v=>String(v||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  return `<button type="button" class="layover-detail-trigger" data-layover-key="${key}" data-layover-airport="${stay.airport}">
+    <span><strong>☾ SÉJOUR À ${stay.airport}</strong><small>${durationLabel(stay.gap)} sur place · ${stay.nights} nuit(s)</small></span><b>Hôtel & transport　›</b>
+  </button>`;
+}
+function showLayoverEditor(key,airport) {
+  const d=readLayoverDetails(key);
+  const overlay=document.createElement("div");
+  overlay.className="layover-modal-backdrop";
+  overlay.innerHTML=`<section class="layover-modal" role="dialog" aria-modal="true" aria-label="Détails du séjour à ${airport}">
+    <button type="button" class="layover-modal-close" aria-label="Fermer">×</button>
+    <div class="label">DÉTAILS DU SÉJOUR · ${airport}</div>
+    <label>Hôtel<input name="hotel" value="${escapeLayoverValue(d.hotel)}" placeholder="Nom de l'hôtel"></label>
+    <label>Adresse<input name="address" value="${escapeLayoverValue(d.address)}" placeholder="Adresse de l'hôtel"></label>
+    <label>Téléphone<input name="phone" value="${escapeLayoverValue(d.phone)}" placeholder="Téléphone"></label>
+    <div class="layover-modal-grid">
+      <label>Wake-up call<input name="wake" type="time" value="${escapeLayoverValue(d.wake)}"></label>
+      <label>Pick-up time<input name="pickup" type="time" value="${escapeLayoverValue(d.pickup)}"></label>
+    </div>
+    <label>Lieu du pick-up<input name="pickupLocation" value="${escapeLayoverValue(d.pickupLocation)}" placeholder="Lobby, réception…"></label>
+    <label>Notes<textarea name="notes" rows="3" placeholder="Informations complémentaires">${escapeLayoverValue(d.notes)}</textarea></label>
+    <button type="button" class="layover-save">Enregistrer</button>
+  </section>`;
+  const close=()=>overlay.remove();
+  overlay.querySelector(".layover-modal-close").addEventListener("click",close);
+  overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
+  overlay.querySelector(".layover-save").addEventListener("click",()=>{
+    const obj={};
+    overlay.querySelectorAll("input,textarea").forEach(el=>obj[el.name]=el.value.trim());
+    let all={}; try{all=JSON.parse(localStorage.getItem(LAYOVER_DETAILS_KEY)||"{}");}catch(_){}
+    all[key]=obj; localStorage.setItem(LAYOVER_DETAILS_KEY,JSON.stringify(all)); close();
+  });
+  document.body.appendChild(overlay);
+}
+function escapeLayoverValue(v) {
+  return String(v||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
 function renderRosterViews(flights,dateOpts,timeOpts) {
   const layovers=[];
   const turnarounds=[];
@@ -1569,7 +1618,8 @@ function renderRosterViews(flights,dateOpts,timeOpts) {
   const routeHTML=rotations.map((rotation,index)=>`
     <div class="rotation-route-row">
       <span class="rotation-number">${String(index+1).padStart(2,"0")}</span>
-      <span class="rotation-codes">${rotation.codes.map((code,i)=>`${i?'<span class="route-arrow">→</span> ':''}<strong>${code}</strong>`).join(" ")}</span>
+      <span class="rotation-codes">${rotation.codes.map((code,i)=>`${i?'<span class="route-arrow">→</span> ':''}<strong>${code}</strong>`).join(" ")}
+      ${rotation.flights.some(f=>f.destination==="DXB" && f===nextDubaiArrival)?`<small class="rotation-return">Retour à Dubai dans ${returnToDubaiLabel} · arrivée ${airportTime(nextDubaiArrival.end,"DXB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false})}</small>`:""}</span>
     </div>`).join("");
 
   const interstitials=new Map();
@@ -1604,7 +1654,7 @@ function renderRosterViews(flights,dateOpts,timeOpts) {
       <div class="meta">Prochain départ : ${airportTime(stay.end,stay.airport,{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}</div>
       <div class="layover-duration">${durationLabel(stay.gap)} sur place</div>
       ${weatherHTML(stay.airport)}
-      <div class="small">Hôtel, adresse, téléphone et transport pourront être renseignés dans les détails de l’escale.</div>
+      ${layoverDetailsCard(stay)}
     </article>
   `).join("") : '<div class="empty">Aucune escale identifiable entre les vols importés.</div>';
 
@@ -1632,13 +1682,6 @@ function renderRosterViews(flights,dateOpts,timeOpts) {
         <div><span>NUITS À L’ÉTRANGER</span><strong>${totalNights}</strong></div>
         <div><span>TEMPS DE VOL</span><strong>${durationLabel(totalAirMs)}</strong></div>
       </div>
-      <div class="return-dubai-countdown">
-        <span>RETOUR À DUBAI DANS</span>
-        <strong>${returnToDubaiLabel}</strong>
-        ${nextDubaiArrival?`<small>Arrivée prévue · ${airportTime(nextDubaiArrival.end,"DXB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false})}</small>`:""}
-      </div>
-      ${turnaroundHTML}
-      <div class="section-heading"><div class="label">SÉJOURS ENTRE LES VOLS</div><div class="meta">${layovers.length} escale(s) de 10 h ou plus hors DXB</div></div>
       ${layoverHTML}
     </section>
   `;
@@ -1765,9 +1808,6 @@ function render(flights) {
         </div>
       </section>
 
-      ${ret.origin !== "DXB"
-        ? hotelPreparationHTML(ret,dateOpts,timeOpts)
-        : ""}
     `
     : `
       <section class="card return">
@@ -1902,29 +1942,24 @@ function render(flights) {
       `}
     </section>
 
-    <section class="card preparation">
-      <div class="label">PREPARATION</div>
-      <div class="grid">
-        <div>
-          <div class="small">LEAVE HOME</div>
-          <b>${airportTime(leave,next.origin,timeOpts)}</b>
-        </div>
-        <div>
-          <div class="small">BRIEFING / PICK-UP</div>
-          <b>${airportTime(brief,next.origin,timeOpts)}</b>
-        </div>
-      </div>
-    </section>
 
-    ${next.origin !== "DXB"
-      ? hotelPreparationHTML(next,dateOpts,timeOpts)
-      : ""}
+    ${(() => {
+      const stay=flights.find(f=>f.start>=next.end && f.origin===next.destination && f.destination!==next.destination);
+      if (!stay || next.destination==="DXB") return "";
+      const gap=stay.start-next.end;
+      if (gap<10*60*60*1000) return "";
+      const obj={airport:next.destination,start:next.end,end:stay.start,gap,nights:localNightCount(next.end,stay.start,next.destination)};
+      return `<section class="card home-layover"><div class="label">SÉJOUR À ${obj.airport}</div><div class="home-layover-duration">${durationLabel(gap)} sur place · ${obj.nights} nuit(s)</div>${layoverDetailsCard(obj)}</section>`;
+    })()}
 
     ${returnHTML}
   `;
 
   content.innerHTML=renderRosterViews(flights,dateOpts,timeOpts).replace("__DASHBOARD_CONTENT__",dashboardHTML);
   bindPlannerTabs();
+  document.querySelectorAll("[data-layover-key]").forEach(el=>{
+    el.addEventListener("click",()=>showLayoverEditor(el.dataset.layoverKey,el.dataset.layoverAirport));
+  });
 
   if (active) {
     startLandingCountdown();
