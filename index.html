@@ -451,6 +451,26 @@ input[type=email],input[type=password] {
 .destination-time-difference{margin-top:5px;color:var(--muted);font-size:12px;font-weight:750;letter-spacing:.02em}
 @media(max-width:480px){.report-time-value{font-size:25px!important}.destination-time-difference{font-size:11px}}
 
+
+
+/* V4.7.5 — stone rotation sheet, navy destination title and legible totals */
+.brand{color:#102b45!important;text-shadow:none!important}
+.detail-sheet{background:var(--menu-bg)!important;color:#172d42!important;border-color:#b9b1a4!important}
+.detail-sheet .sheet-city-title{color:#102b45!important}
+.detail-sheet>.route,.detail-sheet>.small,.detail-sheet>.label{color:#263b50!important}
+.detail-sheet .sheet-close{background:#102b45!important;color:#fff!important}
+.detail-sheet .sheet-grip{background:#8c857b!important}
+.detail-sheet .rotation-detail-flight{background:#18344d!important;border-color:#58758d!important;color:#f4f7fb!important}
+.detail-sheet .rotation-detail-flight .route,
+.detail-sheet .rotation-detail-flight .detail-step b{color:#f4f7fb!important}
+.detail-sheet .rotation-detail-flight .small{color:#b9c9d8!important}
+.detail-sheet .rotation-detail-flight a{color:#9e9aff!important}
+.detail-sheet .airport-box{background:#18344d!important;border-color:#58758d!important;color:#f4f7fb!important}
+.detail-sheet .airport-box .small{color:#b9c9d8!important}
+.detail-sheet .rotation-layover{background:#0d2439!important;color:#f4f7fb!important}
+.detail-sheet .turnaround-note{background:#1d405c!important;color:#f4f7fb!important}
+.destination-title{color:#f4f7fb!important}
+
 </style>
 </head>
 
@@ -589,7 +609,7 @@ input[type=email],input[type=password] {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=49");
+      await loadScript("app.js?v=50");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
