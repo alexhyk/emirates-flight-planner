@@ -1,5 +1,5 @@
 
-const CACHE = "emirates-flight-planner-v4-4";
+const CACHE = "titou-finder-v4-7";
 
 self.addEventListener("install", event => {
   self.skipWaiting();

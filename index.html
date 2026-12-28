@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#071426">
-<title>Emirates Flight Planner</title>
+<title>Titou Finder</title>
 <link rel="manifest" href="manifest.webmanifest">
 
 <style>
@@ -347,6 +347,26 @@ input[type=email],input[type=password] {
 .rotation-detail-flight .flight-code{color:var(--gold)}
 .rotation-layover{margin:12px 0 16px}
 
+
+/* V4.7 — brighter rotation details and destination-led cards */
+.rotation-card{overflow:hidden;padding:0;background:#173550;border-color:#41627d}
+.rotation-photo{height:142px}
+.rotation-card-body{padding:16px}
+.rotation-city-title{font-size:23px;font-weight:850;color:var(--gold)}
+.sheet-city-photo{width:calc(100% + 36px);height:180px;object-fit:cover;display:block;margin:-18px -18px 18px;border-radius:24px 24px 0 0}
+.sheet-city-title{color:var(--gold);margin:8px 0}
+.detail-sheet .rotation-detail-flight{background:rgba(34,68,96,.48);border:1px solid #42627d;border-radius:18px;padding:18px;margin:18px 0}
+.detail-sheet .airport-box{background:#244661;border-color:#55758e}
+.detail-sheet .layover-link{background:#0d2439}
+.turnaround-note{margin:12px 0 18px;padding:13px 16px;background:#1d405c;border-left:4px solid var(--cyan);border-radius:0 12px 12px 0}
+.turnaround-note strong{display:block;color:var(--cyan)}
+.turnaround-note small{display:block;color:#d4e2ef;margin-top:4px}
+.home-prep{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.home-prep div{background:#1b344d;border:1px solid #38536d;border-radius:13px;padding:12px}
+.home-prep span{display:block;color:var(--muted);font-size:11px;letter-spacing:.08em;font-weight:800}
+.home-prep strong{display:block;color:var(--gold);font-size:21px;margin-top:5px}
+@media(max-width:480px){.sheet-city-photo{width:calc(100% + 28px);margin:-15px -14px 15px;height:150px}.rotation-photo{height:125px}}
+
 /* V4.4 — interactive flight planner */
 :root { --flight-accent:#55d9ec; --gold:#d8b66b; }
 .flightno,.flight-time,.flight-duration { color:var(--flight-accent)!important; }
@@ -356,6 +376,9 @@ input[type=email],input[type=password] {
 .rotation-list,.destination-list { display:grid; gap:12px; }
 .rotation-row { display:grid; grid-template-columns:38px 1fr; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
 .rotation-row:last-child { border-bottom:0; }
+.rotation-preview{grid-template-columns:82px 1fr;align-items:center;gap:14px}
+.rotation-preview img{width:82px;height:62px;object-fit:cover;border-radius:10px;background:#1b344d}
+.rotation-preview strong{display:block;color:var(--gold);font-size:17px;margin-bottom:3px}
 .rotation-number { color:var(--gold); font-weight:800; font-size:17px; }
 .rotation-route { color:var(--gold); font-weight:750; line-height:1.8; }
 .rotation-route .arrow { color:var(--cyan); }
@@ -374,11 +397,11 @@ input[type=email],input[type=password] {
 .destination-body { padding:16px; }
 .destination-title { color:var(--gold); font-size:23px; font-weight:800; }
 .detail-overlay { position:fixed; inset:0; z-index:9999; background:#0009; display:flex; align-items:flex-end; justify-content:center; }
-.detail-sheet { width:min(760px,100%); max-height:92vh; overflow:auto; background:#0b1d31; color:#f4f7fb; border:1px solid #35516b; border-radius:25px 25px 0 0; padding:18px 18px 32px; box-shadow:0 -16px 50px #0008; }
+.detail-sheet { width:min(760px,100%); max-height:92vh; overflow:auto; background:linear-gradient(155deg,#173550,#102943); color:#f4f7fb; border:1px solid #35516b; border-radius:25px 25px 0 0; padding:18px 18px 32px; box-shadow:0 -16px 50px #0008; }
 .sheet-grip { width:48px; height:5px; background:#8295a8; border-radius:8px; margin:0 auto 18px; }
 .sheet-close { float:right; background:#1b344d; color:#fff; padding:8px 13px; }
 .detail-airports { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
-.airport-box { background:#102943; border:1px solid #31516c; border-radius:15px; padding:14px; }
+.airport-box { background:#1b3a56; border:1px solid #31516c; border-radius:15px; padding:14px; }
 .airport-code { font-size:30px; font-weight:900; letter-spacing:.12em; }
 .airport-time { color:var(--cyan); font-size:21px; font-weight:800; margin-top:10px; }
 .detail-timeline { border-left:3px solid #3ca9dc; margin:18px 0 0 12px; padding-left:18px; }
@@ -396,7 +419,7 @@ input[type=email],input[type=password] {
 <main>
 
 <div class="top">
-  <div class="brand">EMIRATES FLIGHT PLANNER</div>
+  <div class="brand">TITOU FINDER</div>
   <div class="pill" id="accountRole">PRIVATE</div>
 </div>
 
@@ -435,7 +458,7 @@ input[type=email],input[type=password] {
   >
     <div class="globe-heading">
       <div>
-        <div class="globe-title">Où est Alex ?</div>
+        <div class="globe-title">Où est Titou ?</div>
         <div
           class="globe-subtitle"
           id="globeSubtitle"
@@ -465,16 +488,6 @@ input[type=email],input[type=password] {
     id="adminActions"
     style="display:none"
   >
-    <label class="filelabel" for="ics">
-      Importer le calendrier (.ics)
-    </label>
-
-    <input
-      id="ics"
-      type="file"
-      accept=".ics,text/calendar"
-    >
-
     <button class="secondary" id="clear">
       Effacer les données
     </button>
