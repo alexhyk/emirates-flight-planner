@@ -399,6 +399,43 @@ input[type=email],input[type=password] {
 .layover-airport {font-size:28px;font-weight:800;color:var(--gold);margin:7px 0}
 .layover-duration {font-size:17px;font-weight:700;color:var(--cyan);margin:12px 0 6px}
 
+
+/* V4 rotation overview */
+.rotation-route{display:flex;flex-wrap:wrap;align-items:center;gap:7px;background:#0a1a2c;border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0}
+.rotation-route strong{color:var(--gold);font-size:15px;letter-spacing:.08em}
+.route-arrow{color:var(--cyan);font-weight:800}
+.rotation-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 18px}
+.rotation-stats>div{background:linear-gradient(145deg,#243b54,#172c43);border:1px solid #40566c;border-radius:17px;padding:14px 11px;min-width:0}
+.rotation-stats span{display:block;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.13em;margin-bottom:9px}
+.rotation-stats strong{display:block;font-size:clamp(17px,4.5vw,25px);overflow-wrap:anywhere}
+.layover-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.layover-nights{color:var(--gold);font-weight:750;background:#273a50;padding:8px 11px;border-radius:12px;font-size:12px}
+.layover-card [data-weather-airport]{justify-content:flex-start!important;margin:14px 0;padding:12px;background:#08182a;border-radius:12px;min-height:54px}
+.turnaround-summary{border:1px solid var(--line);border-radius:16px;padding:15px;margin:14px 0 20px;background:#0a1b2d}
+.turnaround-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:11px 0;border-bottom:1px solid #263d54;font-size:12px;color:var(--muted)}
+.turnaround-row:last-child{border-bottom:0}
+.turnaround-row strong{font-size:15px;color:var(--cyan)}
+.roster-stay{margin-top:11px;border-left:3px solid var(--cyan);padding:8px 10px;background:#0b1c30;border-radius:0 10px 10px 0;display:grid;gap:3px;font-size:11px}
+.roster-stay strong{color:var(--cyan);letter-spacing:.04em}
+.roster-stay span{color:var(--muted)}
+.roster-stay.layover{border-left-color:var(--gold)}
+.roster-stay.layover strong{color:var(--gold)}
+@media(max-width:390px){.rotation-stats{gap:6px}.rotation-stats>div{padding:11px 8px}.rotation-stats span{font-size:9px}}
+
+
+.return-dubai-countdown{display:flex;flex-direction:column;gap:5px;margin:0 0 18px;padding:13px 15px;border:1px solid #40566c;border-radius:15px;background:#10263d}
+.return-dubai-countdown span{font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--muted)}
+.return-dubai-countdown strong{font-size:clamp(20px,5vw,27px);color:var(--gold)}
+.return-dubai-countdown small{font-size:11px;color:var(--muted)}
+
+
+/* V4.2 : contraste des informations de vol */
+.roster-flight-top strong{color:#f2c66d!important;font-size:15px;letter-spacing:.06em}
+.roster-times{color:#63d8f0!important;font-weight:700;font-size:13px}
+.roster-flight-top{color:#aabbd0}
+.roster-route{color:#f4f7fb}
+.roster-duration{color:#9aaec4}
+
 </style>
 </head>
 
@@ -510,7 +547,7 @@ input[type=email],input[type=password] {
 
 <script src="https://unpkg.com/globe.gl"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=17"></script>
 
 </body>
 </html>
