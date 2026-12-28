@@ -1,5 +1,5 @@
 
-const CACHE = "titou-finder-v4-7-6";
+const CACHE = "titou-finder-v4-7-7";
 
 self.addEventListener("install", event => {
   self.skipWaiting();

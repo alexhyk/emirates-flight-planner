@@ -480,6 +480,10 @@ input[type=email],input[type=password] {
 .schedule-time{color:var(--cyan)!important}
 .destination-time-difference{color:#b9c9d8!important}
 
+
+.adsb-live-panel{margin-top:12px;padding:13px;border:1px solid rgba(72,217,255,.25);border-radius:14px;background:rgba(5,20,36,.78)}
+.adsb-live-title{display:flex;justify-content:space-between;color:#48d9ff;font-weight:800;font-size:12px;letter-spacing:.08em;margin-bottom:12px}
+.adsb-live-title span{color:#65e6a2}.adsb-live-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.adsb-live-grid>div{display:flex;flex-direction:column;gap:5px}.adsb-live-grid small,.annual-flight-stats span{font-size:9px;color:var(--muted);font-weight:700}.adsb-live-grid strong{font-size:15px;color:#fff}.annual-flight-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.annual-flight-stats>div{padding:12px;border-radius:12px;background:rgba(72,217,255,.08);display:flex;flex-direction:column;gap:7px}.annual-flight-stats strong{font-size:18px;color:#48d9ff}.profile-save-option{display:flex;gap:8px;align-items:center;font-size:12px;margin:12px 0}.edit-field input[type=time]{step:300}@media(max-width:480px){.adsb-live-grid{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 
@@ -539,6 +543,7 @@ input[type=email],input[type=password] {
     </div>
 
     <div id="globeViz"></div>
+    <div id="adsbLivePanel" class="adsb-live-panel"><div class="small">Données ADS-B affichées lorsqu’un vol est en cours.</div></div>
 
     <div class="globe-footer">
       
@@ -618,7 +623,7 @@ input[type=email],input[type=password] {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=50");
+      await loadScript("app.js?v=477");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
