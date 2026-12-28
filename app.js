@@ -1537,7 +1537,7 @@ function renderRosterViews(flights,dateOpts,timeOpts) {
   for (let i=0;i<flights.length-1;i++) {
     const current=flights[i], next=flights[i+1];
     const gap=next.start-current.end;
-    if (gap>2*60*60*1000 && current.destination===next.origin) {
+    if (gap>2*60*60*1000 && current.destination===next.origin && current.destination!=="DXB") {
       layovers.push({airport:current.destination,start:current.end,end:next.start,gap});
     }
   }
