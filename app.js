@@ -1,6 +1,6 @@
 
 // =====================================================
-// TITOU FINDER
+// TITOU FINDER V4.9
 // Private Supabase Sync · Admin / Viewer
 // Hotel Preparation · Dubai Time Conversion
 // Landing Countdown · Flight Progress Bar
@@ -12,7 +12,7 @@
 const $ = s => document.querySelector(s);
 
 const SUPABASE_URL = "https://qafsdhfbffwykihimvre.supabase.co";
-const SUPABASE_KEY = "sb_publishable_ypiGPVqDQM6FLytSDjJFVw_rQr2GACO";
+const SUPABASE_KEY = "sb_publishable_D02dijbqalPmSDgBmEpH3Q_BLuLKYwW";
 const ROSTER_ID = "4703f245-1873-4e9d-8642-4f1dd8b3c549";
 
 const airportUrl = "https://cdn.jsdelivr.net/gh/mwgg/Airports@master/airports.json";
@@ -2022,7 +2022,7 @@ function render(flights){
  const visibleFlights=flights.filter(f=>f.end.getTime()+6*3600000>now.getTime());
  const active=visibleFlights.find(f=>f.start<=now&&f.end>now),next=active||visibleFlights.find(f=>f.start>now);
  renderGlobe(visibleFlights);
- if(!next){content.innerHTML='<div class="empty">Aucun vol futur reconnu dans les 6 prochaines heures. Les secteurs terminés ont été masqués.</div>';startAdsbTracking(null);(async()=>{if(currentRole==='admin')await syncFlightHistory(flights);await loadFlightHistory(flights);})();return;}
+ if(!next){content.innerHTML='<div class="empty">Aucun vol futur reconnu dans les 6 prochaines heures. Les secteurs terminés ont été masqués.</div>';startAdsbTracking(null);(async()=>{await loadFlightHistory(flights);})();return;}
  const rotations=groupRotations(visibleFlights),totalMs=visibleFlights.reduce((s,f)=>s+flightDurationMs(f),0);
  const nights=visibleFlights.reduce((s,f,i)=>{const l=layoverBetween(f,visibleFlights[i+1]);return s+(l&&isHotelLayover(l)?nightCount(l.ms):0)},0);
  const rotationHTML=rotations.map((g,i)=>rotationCardHTML(g,i)).join("");
@@ -2038,7 +2038,7 @@ function render(flights){
  content.querySelectorAll("[data-preview-layover]").forEach(el=>el.addEventListener("click",()=>{const [rotationIndex,layoverIndex]=el.dataset.previewLayover.split(":").map(Number);const g=rotations[rotationIndex];if(!g)return;const tab=content.querySelector('[data-tab="flights"]');if(tab)tab.click();openRotation(g);const f=g.flights[layoverIndex],nextFlight=g.flights[layoverIndex+1],lay=layoverBetween(f,nextFlight);if(lay)setTimeout(()=>openLayover(lay,nextFlight),80);}));
  content.querySelectorAll("[data-escale-index]").forEach(el=>el.addEventListener("click",()=>{const item=layovers[Number(el.dataset.escaleIndex)];if(item)openLayover(item.lay,item.next);}));
  startAdsbTracking(active);
- (async()=>{if(currentRole==='admin')await syncFlightHistory(flights);await Promise.all([loadFlightHistory(flights),loadHotelData()]);const stats=historyStats();const y=document.getElementById('yearFlightTotal'),r=document.getElementById('rollingFlightTotal');if(y)y.textContent=stats.year;if(r)r.textContent=stats.rolling;})();
+ (async()=>{await Promise.all([loadFlightHistory(flights).catch(()=>{}),loadHotelData()]);const stats=historyStats();const y=document.getElementById('yearFlightTotal'),r=document.getElementById('rollingFlightTotal');if(y)y.textContent=stats.year;if(r)r.textContent=stats.rolling;})();
  if(active)startLandingCountdown();
  if(returnCountdownInterval)clearInterval(returnCountdownInterval);
  updateReturnCountdown();
@@ -2199,38 +2199,21 @@ async function getUserRole(userId) {
 
 async function fetchRemoteRoster() {
   const {data,error}=await sb
-    .from("rosters")
-    .select("payload,updated_at")
-    .eq("id",ROSTER_ID)
-    .single();
-
+    .from("flight_sectors")
+    .select("id,rotation_id,flight_number,origin,destination,scheduled_departure_utc,scheduled_arrival_utc,status,needs_admin_review")
+    .eq("roster_id",ROSTER_ID)
+    .in("status",["planned","completed_auto"])
+    .order("scheduled_departure_utc",{ascending:true});
   if (error) throw error;
-
-  return data;
+  return data || [];
 }
 
-async function saveRemoteRoster(raw) {
-  const {error}=await sb
-    .from("rosters")
-    .update({
-      payload:{ics:raw},
-      updated_at:new Date().toISOString()
-    })
-    .eq("id",ROSTER_ID);
-
-  if (error) throw error;
+// V4.9 reads the normalized sector model. The legacy ICS write path is disabled.
+async function saveRemoteRoster() {
+  throw new Error("L’import du roster se fait désormais depuis Scriptable V4.9.");
 }
-
 async function clearRemoteRoster() {
-  const {error}=await sb
-    .from("rosters")
-    .update({
-      payload:{ics:""},
-      updated_at:new Date().toISOString()
-    })
-    .eq("id",ROSTER_ID);
-
-  if (error) throw error;
+  throw new Error("La suppression du roster est désactivée dans cette version.");
 }
 
 // =====================================================
@@ -2238,35 +2221,13 @@ async function clearRemoteRoster() {
 // =====================================================
 
 function subscribeToRosterChanges() {
-  if (rosterChannel) {
-    sb.removeChannel(rosterChannel);
-    rosterChannel = null;
-  }
-
-  rosterChannel = sb
-    .channel("roster-live-sync")
-    .on(
-      "postgres_changes",
-      {
-        event: "UPDATE",
-        schema: "public",
-        table: "rosters",
-        filter: `id=eq.${ROSTER_ID}`
-      },
-      async () => {
-        if (!currentUser) return;
-
-        $("#status").textContent =
-          "Nouveau calendrier détecté. Mise à jour…";
-
-        await loadSharedRoster();
-      }
-    )
-    .subscribe(status => {
-      if (status === "CHANNEL_ERROR") {
-        $("#status").textContent =
-          "Erreur de connexion à la synchronisation automatique.";
-      }
+  if (rosterChannel) { sb.removeChannel(rosterChannel); rosterChannel=null; }
+  rosterChannel = sb.channel("titou-v49-sector-sync")
+    .on("postgres_changes",{
+      event:"*",schema:"public",table:"flight_sectors",filter:`roster_id=eq.${ROSTER_ID}`
+    },async()=>{ if(currentUser) await loadSharedRoster(); })
+    .subscribe(status=>{
+      if(status==="CHANNEL_ERROR") $("#status").textContent="Erreur de synchronisation temps réel.";
     });
 }
 
@@ -2276,52 +2237,29 @@ function subscribeToRosterChanges() {
 
 async function loadSharedRoster() {
   if (!currentUser) return;
-
-  $("#status").textContent="Chargement du calendrier privé…";
-
+  $("#status").textContent="Chargement des secteurs V4.9…";
   try {
-    const remote=await fetchRemoteRoster();
-    const raw=remote.payload?.ics||"";
-
-    if (raw) {
-      const count=displayRawRoster(raw);
-
-      if (!count) {
-        $("#status").textContent=
-          "Le calendrier synchronisé ne contient aucun vol reconnu.";
-        return;
-      }
-
-      saveLocal(raw);
-
-      $("#status").textContent=
-        `${count} secteur(s) reconnu(s). Calendrier synchronisé depuis Supabase.`;
-
+    const rows=await fetchRemoteRoster();
+    const flights=rows.map(row=>({
+      id:row.id,
+      number:String(row.flight_number),
+      origin:row.origin,
+      destination:row.destination,
+      start:new Date(row.scheduled_departure_utc),
+      end:new Date(row.scheduled_arrival_utc),
+      rotationId:row.rotation_id,
+      needsAdminReview:!!row.needs_admin_review
+    })).filter(f=>Number.isFinite(f.start.getTime())&&Number.isFinite(f.end.getTime())&&f.end>f.start);
+    if(!flights.length){
+      $("#content").innerHTML='<div class="empty">Aucun secteur actif dans le roster V4.9.</div>';
+      const globeSection=$("#globeSection"); if(globeSection) globeSection.style.display="none";
+      $("#status").textContent="Aucun secteur actif trouvé.";
       return;
     }
-
-    if (currentRole==="admin") {
-      const local=getLocalRoster();
-
-      if (local && displayRawRoster(local)) {
-        $("#status").textContent=
-          "Calendrier local affiché. Importe à nouveau ton fichier .ics pour le synchroniser avec Camille.";
-        return;
-      }
-    }
-
-    $("#content").innerHTML=
-      '<div class="empty">Aucun calendrier partagé pour le moment. L’administrateur doit importer le fichier .ics.</div>';
-
-    const globeSection=$("#globeSection");
-    if (globeSection) globeSection.style.display="none";
-
-    $("#status").textContent=
-      "En attente du premier calendrier partagé.";
-
+    render(flights);
+    $("#status").textContent=`${flights.length} secteur(s) chargé(s) depuis le modèle V4.9.`;
   } catch(err) {
-    $("#status").textContent=
-      "Erreur de synchronisation : "+err.message;
+    $("#status").textContent="Erreur de lecture V4.9 : "+err.message;
   }
 }
 
