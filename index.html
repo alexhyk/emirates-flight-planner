@@ -484,6 +484,24 @@ input[type=email],input[type=password] {
 .adsb-live-panel{margin-top:12px;padding:13px;border:1px solid rgba(72,217,255,.25);border-radius:14px;background:rgba(5,20,36,.78)}
 .adsb-live-title{display:flex;justify-content:space-between;color:#48d9ff;font-weight:800;font-size:12px;letter-spacing:.08em;margin-bottom:12px}
 .adsb-live-title span{color:#65e6a2}.adsb-live-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.adsb-live-grid>div{display:flex;flex-direction:column;gap:5px}.adsb-live-grid small,.annual-flight-stats span{font-size:9px;color:var(--muted);font-weight:700}.adsb-live-grid strong{font-size:15px;color:#fff}.annual-flight-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.annual-flight-stats>div{padding:12px;border-radius:12px;background:rgba(72,217,255,.08);display:flex;flex-direction:column;gap:7px}.annual-flight-stats strong{font-size:18px;color:#48d9ff}.profile-save-option{display:flex;gap:8px;align-items:center;font-size:12px;margin:12px 0}.edit-field input[type=time]{step:300}@media(max-width:480px){.adsb-live-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* V4.9.4 — simple expenses and FX panel */
+.efp-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.finance-form{display:grid;gap:10px}
+.finance-label{display:block;color:var(--muted);font-size:12px;font-weight:800;margin:4px 0}
+.finance-control{width:100%;min-width:0;background:#102943;color:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}
+.finance-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.finance-rate-action{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.finance-rate-action button{width:100%}
+.finance-estimate{padding:12px;background:#1b344d;border:1px solid #38536d;border-radius:12px;color:var(--gold);font-weight:850}
+.finance-expense-row{padding:13px 0;border-bottom:1px solid var(--line)}
+.finance-expense-row:last-child{border-bottom:0}
+.finance-expense-top{display:flex;justify-content:space-between;gap:8px}
+.finance-expense-status{font-size:11px;color:var(--muted)}
+.finance-expense-amount{font-size:17px;font-weight:850;margin:7px 0;color:#fff}
+.finance-expense-amount span{color:var(--cyan);padding:0 5px}
+@media(max-width:420px){.efp-tabs{gap:5px}.efp-tab{font-size:12px;padding:11px 4px}.finance-grid{grid-template-columns:1fr}}
+
 </style>
 </head>
 
@@ -623,7 +641,7 @@ input[type=email],input[type=password] {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=4944");
+      await loadScript("app.js?v=4945");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(

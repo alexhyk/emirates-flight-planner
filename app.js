@@ -2047,6 +2047,289 @@ async function openLayover(lay,next){
  };
 }
 function rotationCardHTML(g,i){const route=rotationRoute(g);const first=g.flights[0],cityCode=route.find(c=>!isBase(c))||first.destination,photo=cityPhotos[cityCode]||"",sectors=g.flights.map(f=>f.number).join(" · "),total=totalFlightTimeText(g.flights);return `<article class="flight-card rotation-card destination-card" tabindex="0" role="button" data-rotation-index="${i}" aria-label="Détails de la rotation vers ${cityName(cityCode)}"><img class="destination-photo rotation-photo" src="${photo}" alt="Vue de ${cityName(cityCode)}" loading="lazy" onerror="this.style.display='none'"><div class="rotation-card-body"><div class="flight-card-top"><span class="rotation-city-title">${cityName(cityCode)}</span><span class="pill">${g.flights.length} vol(s)</span></div><div class="route" style="margin-top:8px">${route.join(' <span style="color:var(--cyan)">→</span> ')}</div><div class="flight-time">${sectors}</div><div class="small">${airportTime(first.start,first.origin,{day:"2-digit",month:"short",year:"numeric"})} · <strong class="rotation-total-time">${total} de vol</strong></div></div></article>`;}
+
+// =====================================================
+// FINANCES — EXPENSES + SIMPLE FRANKFURTER FX
+// =====================================================
+
+const FINANCE_CURRENCIES = [
+  "AED","EUR","USD","GBP","INR","CHF","CAD","AUD","SGD","JPY",
+  "CNY","HKD","THB","MYR","IDR","PHP","KRW","NZD","SAR","QAR",
+  "KWD","BHD","OMR","ZAR","TRY","EGP","MAD","TND","BRL","MXN"
+];
+
+let financeRows = [];
+let financeRateCache = null;
+
+function escapeFinanceHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[ch]));
+}
+
+function dubaiDateInputValue() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone:"Asia/Dubai", year:"numeric", month:"2-digit", day:"2-digit"
+  }).formatToParts(new Date());
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+function financeRotationOptions() {
+  return currentRotationRows
+    .filter(r => r.status !== "merged" && r.merged_into_rotation_id == null)
+    .map(r => {
+      const label = `Rotation ${r.sequence_no ?? "—"} · ${r.departure_base || "?"} → ${r.return_base || "en cours"}`;
+      return `<option value="${escapeFinanceHTML(r.id)}">${escapeFinanceHTML(label)}</option>`;
+    }).join("");
+}
+
+function financePanelHTML() {
+  const canEdit = currentRole === "admin";
+  const rotations = financeRotationOptions();
+  return `
+    <section class="card finance-card">
+      <div class="label">FINANCES · DÉPENSES DE ROTATION</div>
+      ${canEdit ? `
+        <form id="financeExpenseForm" class="finance-form">
+          <label class="finance-label">Rotation</label>
+          <select id="financeRotation" class="finance-control" required>
+            <option value="">Choisir une rotation</option>${rotations}
+          </select>
+          <div class="finance-grid">
+            <div>
+              <label class="finance-label" for="financeDate">Date de dépense</label>
+              <input id="financeDate" class="finance-control" type="date" value="${dubaiDateInputValue()}" required>
+            </div>
+            <div>
+              <label class="finance-label" for="financeCurrency">Devise</label>
+              <select id="financeCurrency" class="finance-control">
+                ${FINANCE_CURRENCIES.map(c=>`<option value="${c}" ${c==="AED"?"selected":""}>${c}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <label class="finance-label" for="financeAmount">Montant dépensé</label>
+          <input id="financeAmount" class="finance-control" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ex. 125.50" required>
+          <div class="finance-grid">
+            <div>
+              <label class="finance-label" for="financeRate">Taux vers AED (manuel si nécessaire)</label>
+              <input id="financeRate" class="finance-control" type="number" min="0.0000000001" step="any" placeholder="Automatique">
+            </div>
+            <div class="finance-rate-action">
+              <button id="financeFetchRate" class="secondary" type="button">Récupérer le taux</button>
+              <div id="financeRateStatus" class="small" aria-live="polite">Le taux sera recherché automatiquement.</div>
+            </div>
+          </div>
+          <div id="financeEstimate" class="finance-estimate">Montant en AED : —</div>
+          <button id="financeSubmit" class="primary" type="submit" ${rotations?"":"disabled"}>Enregistrer la dépense</button>
+          ${rotations?"":'<div class="small">Aucune rotation disponible pour rattacher une dépense.</div>'}
+        </form>
+      ` : `<div class="small">Consultation uniquement · la création et la modification des dépenses sont réservées à Admin.</div>`}
+    </section>
+    <section class="card">
+      <div class="label">HISTORIQUE DES DÉPENSES</div>
+      <div id="financeExpenseList"><div class="small">Chargement des dépenses…</div></div>
+    </section>
+  `;
+}
+
+function updateFinanceEstimate() {
+  const amount = Number($("#financeAmount")?.value);
+  const currency = $("#financeCurrency")?.value;
+  const rate = currency === "AED" ? 1 : Number($("#financeRate")?.value);
+  const target = $("#financeEstimate");
+  if (!target) return;
+  target.textContent = Number.isFinite(amount) && amount > 0 && Number.isFinite(rate) && rate > 0
+    ? `Montant en AED : ${(amount * rate).toFixed(2)} AED`
+    : "Montant en AED : —";
+}
+
+async function fetchFrankfurterRate(currency, expenseDate) {
+  if (currency === "AED") return { rate:1, date:expenseDate, source:"AED identity" };
+  const end = new Date(`${expenseDate}T00:00:00Z`);
+  if (!Number.isFinite(end.getTime())) throw new Error("Date de dépense invalide.");
+  const start = new Date(end.getTime() - 7 * 86400000).toISOString().slice(0,10);
+  const url = `https://api.frankfurter.dev/v2/rates?from=${encodeURIComponent(start)}&to=${encodeURIComponent(expenseDate)}&base=${encodeURIComponent(currency)}&quotes=AED`;
+  const response = await fetch(url, { headers:{ "Accept":"application/json" } });
+  if (!response.ok) throw new Error(`Frankfurter indisponible (${response.status}).`);
+  const rows = await response.json();
+  const match = (Array.isArray(rows) ? rows : [])
+    .filter(r => r.base === currency && r.quote === "AED" && Number(r.rate) > 0 && r.date <= expenseDate)
+    .sort((a,b) => b.date.localeCompare(a.date))[0];
+  if (!match) throw new Error("Aucun taux publié trouvé dans les 7 jours précédant cette dépense.");
+  return { rate:Number(match.rate), date:match.date, source:url };
+}
+
+async function persistFinanceRate(currency, rateInfo, provider) {
+  if (currency === "AED") return null;
+  const args = {
+    p_roster_id:ROSTER_ID,
+    p_currency:currency,
+    p_rate_date:rateInfo.date,
+    p_rate:rateInfo.rate,
+    p_provider:provider,
+    p_source_reference:rateInfo.source || null
+  };
+  const {data,error} = await sb.rpc("save_exchange_rate", args);
+  if (!error) return data;
+
+  // Preserve a previously stored rate for the same provider/date rather than overwriting it.
+  const {data:existing,error:readError} = await sb
+    .from("exchange_rates")
+    .select("id,rate")
+    .eq("base_currency",currency)
+    .eq("quote_currency","AED")
+    .eq("rate_date",rateInfo.date)
+    .eq("provider",provider)
+    .maybeSingle();
+  if (!readError && existing && Number(existing.rate) === Number(rateInfo.rate)) return existing.id;
+  throw error;
+}
+
+async function loadFinanceExpenses() {
+  const list = $("#financeExpenseList");
+  if (!list) return;
+  list.innerHTML = '<div class="small">Chargement des dépenses…</div>';
+  const {data,error} = await sb
+    .from("expenses")
+    .select("id,rotation_id,expense_date,original_amount,currency,exchange_rate,amount_aed,fx_status,status,created_at")
+    .eq("roster_id",ROSTER_ID)
+    .order("expense_date",{ascending:false})
+    .limit(50);
+  if (error) {
+    list.innerHTML = `<div class="small">Impossible de charger les dépenses : ${escapeFinanceHTML(error.message)}</div>`;
+    return;
+  }
+  financeRows = data || [];
+  if (!financeRows.length) {
+    list.innerHTML = '<div class="empty">Aucune dépense enregistrée.</div>';
+    return;
+  }
+  const rotationLabels = new Map(currentRotationRows.map(r=>[r.id,`Rotation ${r.sequence_no ?? "—"}`]));
+  list.innerHTML = financeRows.map(e => `
+    <article class="finance-expense-row">
+      <div class="finance-expense-top">
+        <strong>${escapeFinanceHTML(e.expense_date)}</strong>
+        <span class="finance-expense-status">${e.status==="cancelled"?"Annulée":e.fx_status==="converted"?"Convertie":"Taux à vérifier"}</span>
+      </div>
+      <div>${escapeFinanceHTML(rotationLabels.get(e.rotation_id) || "Rotation")}</div>
+      <div class="finance-expense-amount">
+        ${Number(e.original_amount).toFixed(2)} ${escapeFinanceHTML(String(e.currency).trim())}
+        <span>→</span>
+        ${e.amount_aed == null ? "— AED" : `${Number(e.amount_aed).toFixed(2)} AED`}
+      </div>
+      <div class="small">${e.exchange_rate == null ? "Taux non disponible" : `Taux appliqué : ${Number(e.exchange_rate).toFixed(6)} · ${escapeFinanceHTML(e.fx_status)}`}</div>
+    </article>
+  `).join("");
+}
+
+async function handleFinanceRateFetch() {
+  const currency = $("#financeCurrency")?.value;
+  const date = $("#financeDate")?.value;
+  const status = $("#financeRateStatus");
+  const rateInput = $("#financeRate");
+  if (!currency || !date || !status || !rateInput) return;
+  if (currency === "AED") {
+    rateInput.value = "1";
+    financeRateCache = { currency, expenseDate:date, rate:1, rateDate:date, source:"AED identity" };
+    status.textContent = "AED : taux fixe 1:1.";
+    updateFinanceEstimate();
+    return;
+  }
+  status.textContent = "Recherche du taux…";
+  try {
+    const found = await fetchFrankfurterRate(currency,date);
+    financeRateCache = { currency, expenseDate:date, rate:found.rate, rateDate:found.date, source:found.source };
+    rateInput.value = String(found.rate);
+    status.textContent = `Frankfurter · cours du ${found.date}`;
+  } catch (err) {
+    financeRateCache = null;
+    status.textContent = `${err.message} Tu peux saisir le taux manuellement.`;
+  }
+  updateFinanceEstimate();
+}
+
+function bindFinancePanel() {
+  const form = $("#financeExpenseForm");
+  if (!form) {
+    loadFinanceExpenses();
+    return;
+  }
+  if (form.dataset.bound === "1") {
+    loadFinanceExpenses();
+    return;
+  }
+  form.dataset.bound = "1";
+  $("#financeFetchRate").addEventListener("click",handleFinanceRateFetch);
+  $("#financeAmount").addEventListener("input",updateFinanceEstimate);
+  $("#financeRate").addEventListener("input",()=>{financeRateCache=null;updateFinanceEstimate();});
+  $("#financeCurrency").addEventListener("change",()=>{financeRateCache=null;$("#financeRate").value="";$("#financeRateStatus").textContent="Clique sur « Récupérer le taux ».";updateFinanceEstimate();});
+  $("#financeDate").addEventListener("change",()=>{financeRateCache=null;$("#financeRate").value="";$("#financeRateStatus").textContent="Clique sur « Récupérer le taux ».";updateFinanceEstimate();});
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const button=$("#financeSubmit");
+    if (currentRole!=="admin" || !button) return;
+    const rotationId=$("#financeRotation").value;
+    const expenseDate=$("#financeDate").value;
+    const currency=$("#financeCurrency").value;
+    const amount=Number($("#financeAmount").value);
+    if(!rotationId || !expenseDate || !Number.isFinite(amount) || amount<=0) {
+      alert("Vérifie la rotation, la date et le montant.");
+      return;
+    }
+    button.disabled=true;
+    button.textContent="Enregistrement…";
+    try {
+      let rateInfo;
+      let provider="Frankfurter";
+      if(currency==="AED") {
+        rateInfo={rate:1,date:expenseDate,source:"AED identity"};
+      } else if(financeRateCache && financeRateCache.currency===currency &&
+                financeRateCache.expenseDate===expenseDate &&
+                Number(financeRateCache.rate)>0) {
+        rateInfo={rate:financeRateCache.rate,date:financeRateCache.rateDate,source:financeRateCache.source};
+      } else {
+        try {
+          const found=await fetchFrankfurterRate(currency,expenseDate);
+          rateInfo={rate:found.rate,date:found.date,source:found.source};
+        } catch(apiError) {
+          const manual=Number($("#financeRate").value);
+          if(!Number.isFinite(manual) || manual<=0) throw new Error(`${apiError.message} Saisis un taux manuel pour continuer.`);
+          rateInfo={rate:manual,date:expenseDate,source:"Saisie manuelle par Admin"};
+          provider="manual";
+        }
+      }
+      if(currency!=="AED") await persistFinanceRate(currency,rateInfo,provider);
+      const {data:expenseId,error} = await sb.rpc("add_rotation_expense",{
+        p_roster_id:ROSTER_ID,
+        p_rotation_id:rotationId,
+        p_expense_date:expenseDate,
+        p_original_amount:amount,
+        p_currency:currency,
+        p_idempotency_key:crypto.randomUUID()
+      });
+      if(error) throw error;
+      financeRateCache=null;
+      form.reset();
+      $("#financeDate").value=dubaiDateInputValue();
+      $("#financeCurrency").value="AED";
+      $("#financeRateStatus").textContent="Dépense enregistrée.";
+      $("#financeRate").value="1";
+      updateFinanceEstimate();
+      await loadFinanceExpenses();
+      button.textContent="Enregistrée ✓";
+      setTimeout(()=>{if($("#financeSubmit"))$("#financeSubmit").textContent="Enregistrer la dépense";},1800);
+    } catch(err) {
+      console.error("Erreur dépense:",err);
+      alert("Enregistrement impossible : "+err.message);
+      button.textContent="Réessayer";
+    } finally {
+      if($("#financeSubmit"))$("#financeSubmit").disabled=false;
+    }
+  });
+  loadFinanceExpenses();
+}
+
 function render(flights){
  if(countdownInterval){clearInterval(countdownInterval);countdownInterval=null;}if(weatherInterval){clearInterval(weatherInterval);weatherInterval=null;}
  const now=new Date(),content=$("#content");
@@ -2064,8 +2347,9 @@ function render(flights){
  const layovers=[];visibleFlights.forEach((f,i)=>{const following=visibleFlights[i+1],l=layoverBetween(f,following);if(l&&isDisplayedLayover(l)&&following&&following.end.getTime()+6*3600000>now.getTime())layovers.push({lay:l,next:following});});
  const layoverHTML=layovers.length?layovers.map(({lay},i)=>isHotelLayover(lay)?`<button class="layover-link escale-card" type="button" data-escale-index="${i}"><strong>☾ ESCALE · ${lay.code} · ${cityName(lay.code)}</strong><small>${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s) · Voir hôtel / wake-up / pick-up</small></button>`:`<div class="turnaround-note escale-card"><strong>ESCALE · ${lay.code} · ${cityName(lay.code)}</strong><small>${durationText(lay.ms)} sur place · fiche hôtel non applicable</small></div>`).join(""):'<div class="empty">Aucune escale à l’étranger détectée.</div>';
  const homeHTML=`<section class="card"><div class="label">PROCHAIN VOL</div><div class="flight-heading"><div><div class="flightno">${next.number}</div><div class="route">${next.origin} → ${next.destination}</div><div class="destination-time-difference">${destinationOffsetText(next.destination,next.start)}</div></div>${weatherHTML(next.destination)}</div><div class="divider"></div><div class="grid"><div><div class="small">DÉPART · ${next.origin}</div><b class="schedule-datetime"><span class="schedule-date">${airportTime(next.start,next.origin,{day:"2-digit",month:"short",year:"numeric"})}</span><span class="schedule-time">${airportTime(next.start,next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</span></b><div class="small">HEURE À DUBAÏ · ${airportTime(next.start,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div><div><div class="small">ARRIVÉE · ${next.destination}</div><b class="schedule-datetime"><span class="schedule-date">${airportTime(next.end,next.destination,{day:"2-digit",month:"short",year:"numeric"})}</span><span class="schedule-time">${airportTime(next.end,next.destination,{hour:"2-digit",minute:"2-digit",hour12:false})}</span></b><div class="small">HEURE À DUBAÏ · ${airportTime(next.end,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div></div><div class="home-countdowns"><div class="countdown-box report-time-box"><span class="countdown-label">REPORT TIME</span><strong class="report-time-value">${reportTime(next)}</strong><span class="report-time-note">${isBase(next.origin)?"Dubai · 1 h 25 avant STD":"Outstation · 1 h 05 avant STD"}</span></div>${(()=>{const activeRotation=rotations.find(g=>g.flights.includes(next));const returnFlight=activeRotation&&activeRotation.flights[activeRotation.flights.length-1];if(!returnFlight||!isBase(returnFlight.destination))return `<div class="countdown-box"><span class="countdown-label">RETOUR À DUBAI</span><strong>Retour non planifié</strong></div>`;return `<div class="countdown-box return-countdown-box"><span class="countdown-label">RETOUR À DUBAI</span><strong id="returnCountdown" data-arrival="${returnFlight.end.getTime()}">${returnCountdownText(returnFlight.end.getTime())}</strong><span class="return-arrival-label">ARRIVÉE PRÉVUE</span><b class="return-arrival-time">${airportTime(returnFlight.end,returnFlight.destination,{hour:"2-digit",minute:"2-digit",hour12:false})}</b><span class="return-arrival-date">${airportTime(returnFlight.end,returnFlight.destination,{weekday:"short",day:"2-digit",month:"short",year:"numeric"})}</span></div>`;})()}</div>${isBase(next.origin)?`<div class="home-prep"><div><span>LEAVE HOME</span><strong>${airportTime(new Date(next.start.getTime()-140*60000),next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</strong></div><div><span>BRIEFING START</span><strong>${airportTime(new Date(next.start.getTime()-83*60000),next.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</strong></div></div>`:""}</section><section class="card"><div class="label">APERÇU DES ROTATIONS</div><div class="rotation-list">${rotations.map((g,i)=>{const route=rotationRoute(g),code=route.find(c=>!isBase(c))||g.flights[0].destination;const layovers=g.flights.map((f,j)=>({lay:layoverBetween(f,g.flights[j+1]),next:g.flights[j+1]})).filter(x=>isDisplayedLayover(x.lay));return `<div class="rotation-preview-wrap"><button class="rotation-row rotation-preview rotation-preview-button" type="button" data-preview-rotation="${i}" aria-label="Afficher les vols de la rotation ${cityName(code)}"><img src="${cityPhotos[code]||""}" alt="${cityName(code)}" onerror="this.style.display='none'"><div><strong>${cityName(code)}</strong><div class="rotation-route">${route.join(' <span class="arrow">→</span> ')}</div></div></button>${layovers.map((item,j)=>isHotelLayover(item.lay)?`<button class="preview-layover-link" type="button" data-preview-layover="${i}:${g.flights.indexOf(item.next)-1}">☾ ESCALE · ${cityName(item.lay.code)} · ${durationText(item.lay.ms)} · Voir hôtel</button>`:`<div class="preview-layover-link" aria-disabled="true">ESCALE · ${cityName(item.lay.code)} · ${durationText(item.lay.ms)} · Pas d’hôtel requis</div>`).join("")}</div>`}).join("")}</div><div class="metrics" style="margin-top:16px"><div class="metric"><div class="label">VOLS</div><div class="value">${visibleFlights.length}</div></div><div class="metric"><div class="label">NUITS À L’ÉTRANGER</div><div class="value">${nights}</div></div><div class="metric"><div class="label">TEMPS DE VOL</div><div class="value">${totalFlightTimeText(flights)}</div></div></div><div class="annual-flight-stats"><div><span>HEURES DE VOL · ANNÉE ${new Date().getFullYear()}</span><strong id="yearFlightTotal">Chargement…</strong></div><div><span>HEURES DE VOL · 365 DERNIERS JOURS</span><strong id="rollingFlightTotal">Chargement…</strong></div></div></section>`;
- content.innerHTML=`<nav class="efp-tabs" role="tablist"><button class="efp-tab is-active" data-tab="home" role="tab" aria-selected="true">Accueil</button><button class="efp-tab" data-tab="flights" role="tab" aria-selected="false">Mes vols</button><button class="efp-tab" data-tab="stops" role="tab" aria-selected="false">Escales</button></nav><section class="efp-panel is-active" data-panel="home">${homeHTML}</section><section class="efp-panel" data-panel="flights"><section class="card"><div class="label">MES VOLS · ${rotations.length} ROTATION(S)</div>${rotationHTML}</section></section><section class="efp-panel" data-panel="stops"><section class="card"><div class="label">ESCALES · ${layovers.length}</div>${layoverHTML}</section><section class="card"><div class="label">DESTINATIONS</div><div class="destination-list">${destinationHTML}</div></section></section>`;
- content.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{content.querySelectorAll("[data-tab]").forEach(b=>{const on=b===btn;b.classList.toggle("is-active",on);b.setAttribute("aria-selected",String(on));});content.querySelectorAll("[data-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.panel===btn.dataset.tab));globeShowAllFlights=btn.dataset.tab==="flights";updateGlobe();}));
+ content.innerHTML=`<nav class="efp-tabs" role="tablist"><button class="efp-tab is-active" data-tab="home" role="tab" aria-selected="true">Accueil</button><button class="efp-tab" data-tab="flights" role="tab" aria-selected="false">Mes vols</button><button class="efp-tab" data-tab="stops" role="tab" aria-selected="false">Escales</button><button class="efp-tab" data-tab="finance" role="tab" aria-selected="false">Finances</button></nav><section class="efp-panel is-active" data-panel="home">${homeHTML}</section><section class="efp-panel" data-panel="flights"><section class="card"><div class="label">MES VOLS · ${rotations.length} ROTATION(S)</div>${rotationHTML}</section></section><section class="efp-panel" data-panel="stops"><section class="card"><div class="label">ESCALES · ${layovers.length}</div>${layoverHTML}</section><section class="card"><div class="label">DESTINATIONS</div><div class="destination-list">${destinationHTML}</div></section></section><section class="efp-panel" data-panel="finance">${financePanelHTML()}</section>`;
+ content.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{content.querySelectorAll("[data-tab]").forEach(b=>{const on=b===btn;b.classList.toggle("is-active",on);b.setAttribute("aria-selected",String(on));});content.querySelectorAll("[data-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.panel===btn.dataset.tab));globeShowAllFlights=btn.dataset.tab==="flights";updateGlobe();if(btn.dataset.tab==="finance")bindFinancePanel();}));
+  bindFinancePanel();
  content.querySelectorAll("[data-rotation-index]").forEach(el=>{const open=()=>openRotation(rotations[Number(el.dataset.rotationIndex)]);el.addEventListener("click",open);el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}})});
  content.querySelectorAll("[data-preview-rotation]").forEach(el=>el.addEventListener("click",()=>{const i=Number(el.dataset.previewRotation);const tab=content.querySelector('[data-tab="flights"]');if(tab)tab.click();if(rotations[i])openRotation(rotations[i]);}));
  content.querySelectorAll("[data-preview-layover]").forEach(el=>el.addEventListener("click",()=>{const [rotationIndex,layoverIndex]=el.dataset.previewLayover.split(":").map(Number);const g=rotations[rotationIndex];if(!g)return;const tab=content.querySelector('[data-tab="flights"]');if(tab)tab.click();openRotation(g);const f=g.flights[layoverIndex],nextFlight=g.flights[layoverIndex+1],lay=layoverBetween(f,nextFlight);if(lay)setTimeout(()=>openLayover(lay,nextFlight),80);}));
@@ -2246,6 +2530,7 @@ function subscribeToRosterChanges() {
     .on('postgres_changes',{event:'*',schema:'public',table:'flight_rotations',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'layovers',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'flight_hotel_profiles',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
+    .on('postgres_changes',{event:'*',schema:'public',table:'expenses',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .subscribe(status=>{if(status==='CHANNEL_ERROR')$('#status').textContent='Synchronisation temps réel indisponible. Utilise Actualiser.';});
 }
 
