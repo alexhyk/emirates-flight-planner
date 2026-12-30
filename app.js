@@ -13,7 +13,7 @@ const $ = s => document.querySelector(s);
 
 const SUPABASE_URL = "https://qafsdhfbffwykihimvre.supabase.co";
 const SUPABASE_KEY = "sb_publishable_ypiGPVqDQM6FLytSDjJFVw_rQr2GACO";
-const ROSTER_ID = "be975ddc-bdcf-4696-b094-c414ae7b7846";
+const ROSTER_ID = "4703f245-1873-4e9d-8642-4f1dd8b3c549";
 
 const airportUrl = "https://cdn.jsdelivr.net/gh/mwgg/Airports@master/airports.json";
 const STORAGE_KEY = "emirates_roster_ics_v2";
