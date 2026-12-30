@@ -2502,6 +2502,16 @@ async function logout() {
 // =====================================================
 
 async function getUserRole(userId) {
+  // The roster owner is the Admin; roster_access is reserved for viewers.
+  const {data:roster,error:rosterError}=await sb
+    .from("rosters")
+    .select("owner_id")
+    .eq("id",ROSTER_ID)
+    .single();
+
+  if (rosterError) throw rosterError;
+  if (roster.owner_id === userId) return "admin";
+
   const {data,error}=await sb
     .from("roster_access")
     .select("role")
@@ -2510,6 +2520,7 @@ async function getUserRole(userId) {
     .single();
 
   if (error) throw error;
+  if (data.role !== "viewer") throw new Error("Rôle d'accès non autorisé.");
 
   return data.role;
 }
