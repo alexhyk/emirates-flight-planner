@@ -12,7 +12,7 @@
 const $ = s => document.querySelector(s);
 
 const SUPABASE_URL = "https://fbcuuzacxofipqaopvly.supabase.co";
-const SUPABASE_KEY = "sb_publishable_D02dijbqalPmSDgBmEpH3Q_BLuLKYw";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZiY3V1emFjeG9maXBxYW9wdmx5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1NjgyOTMsImV4cCI6MjExNDE0NDI5M30.Vu8DK1E-M0BmKHDVzELVeh5LjJ3tFDPTODNEoZVBsDs";
 const ROSTER_ID = "4703f245-1873-4e9d-8642-4f1dd8b3c549";
 
 const airportUrl = "https://cdn.jsdelivr.net/gh/mwgg/Airports@master/airports.json";
