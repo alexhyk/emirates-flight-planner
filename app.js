@@ -1,6 +1,6 @@
 
 // =====================================================
-// TITOU FINDER V4.9
+// TITOU FINDER
 // Private Supabase Sync · Admin / Viewer
 // Hotel Preparation · Dubai Time Conversion
 // Landing Countdown · Flight Progress Bar
@@ -11,8 +11,8 @@
 
 const $ = s => document.querySelector(s);
 
-const SUPABASE_URL = "https://qafsdhfbffwykihimvre.supabase.co";
-const SUPABASE_KEY = "sb_publishable_D02dijbqalPmSDgBmEpH3Q_BLuLKYwW";
+const SUPABASE_URL = "https://fbcuuzacxofipqaopvly.supabase.co";
+const SUPABASE_KEY = "sb_publishable_D02dijbqalPmSDgBmEpH3Q_BLuLKYw";
 const ROSTER_ID = "4703f245-1873-4e9d-8642-4f1dd8b3c549";
 
 const airportUrl = "https://cdn.jsdelivr.net/gh/mwgg/Airports@master/airports.json";
@@ -37,6 +37,9 @@ let globeFocusKey = null; let globeShowAllFlights = false;
 let flightHistory = [];
 let cityHotelProfiles = {};
 let layoverOverrides = {};
+let currentLayoverRows = [];
+let currentRotationRows = [];
+let currentSectorRows = [];
 let adsbTimer = null;
 let adsbCurrent = null;
 
@@ -1884,31 +1887,33 @@ function render(flights) {
 function sectorKey(f){return `${f.number}|${f.origin}|${f.destination}|${new Date(f.start).toISOString()}`;}
 function sectorRow(f){return {roster_id:ROSTER_ID,sector_key:sectorKey(f),flight_number:f.number,origin:f.origin,destination:f.destination,start_at:new Date(f.start).toISOString(),end_at:new Date(f.end).toISOString()};}
 async function syncFlightHistory(flights){
-  if(currentRole!=='admin'||!flights?.length)return;
-  const rows=flights.map(sectorRow);
-  const {error}=await sb.from('flight_history').upsert(rows,{onConflict:'roster_id,sector_key'});
-  if(error) console.warn('Historique vols non synchronisé:',error.message);
+  // V4.9 is the source of truth. The browser must never write legacy flight_history rows.
+  return;
 }
 async function loadFlightHistory(fallback){
-  const {data,error}=await sb.from('flight_history').select('sector_key,flight_number,origin,destination,start_at,end_at').eq('roster_id',ROSTER_ID).order('start_at');
-  if(error){console.warn('Historique vols indisponible:',error.message);flightHistory=(fallback||[]).map(sectorRow);return;}
-  flightHistory=data||[];
+  flightHistory=(currentSectorRows||[])
+    .filter(x=>x.status==='completed_auto'||x.status==='planned')
+    .map(x=>({
+      sector_key:x.source_fingerprint||x.id,
+      flight_number:x.flight_number,
+      origin:x.origin,
+      destination:x.destination,
+      start_at:x.scheduled_departure_utc,
+      end_at:x.scheduled_arrival_utc
+    }));
+  if(!flightHistory.length && fallback) flightHistory=fallback.map(sectorRow);
 }
-function historyStats(){
-  const now=new Date(),yearStart=new Date(now.getFullYear(),0,1),nextYear=new Date(now.getFullYear()+1,0,1),rollingStart=new Date(now.getTime()-365*86400000);
-  const unique=new Map(); for(const f of flightHistory){const k=f.sector_key||sectorKey(f);if(!unique.has(k))unique.set(k,f);}
-  const rows=[...unique.values()];
-  const sum=arr=>Math.round(arr.reduce((n,f)=>{const a=new Date(f.start_at||f.start).getTime(),b=new Date(f.end_at||f.end).getTime();return n+Math.max(0,b-a)},0)/60000);
-  const format=m=>`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')} min`;
-  return {year:format(sum(rows.filter(f=>new Date(f.start_at||f.start)>=yearStart&&new Date(f.start_at||f.start)<nextYear))),rolling:format(sum(rows.filter(f=>new Date(f.start_at||f.start)>=rollingStart&&new Date(f.start_at||f.start)<=now)))};
+function hotelProfileKey(flightNumber,destination){
+  return `${String(flightNumber||'').trim().toUpperCase()}|${String(destination||'').trim().toUpperCase()}`;
 }
 async function loadHotelData(){
-  const [profiles,overrides]=await Promise.all([
-    sb.from('city_hotel_profiles').select('*').eq('roster_id',ROSTER_ID),
-    sb.from('layover_overrides').select('*').eq('roster_id',ROSTER_ID)
-  ]);
-  if(!profiles.error){cityHotelProfiles={};(profiles.data||[]).forEach(x=>cityHotelProfiles[x.airport_code]=x);}
-  if(!overrides.error){layoverOverrides={};(overrides.data||[]).forEach(x=>layoverOverrides[x.layover_key]=x);}
+  const {data,error}=await sb.from('flight_hotel_profiles')
+    .select('id,roster_id,flight_number,destination,hotel_name,address,phone,wake_time,pickup_time,pickup_place,notes,current_version,updated_at')
+    .eq('roster_id',ROSTER_ID);
+  if(error) throw error;
+  cityHotelProfiles={};
+  (data||[]).forEach(row=>{cityHotelProfiles[hotelProfileKey(row.flight_number,row.destination)]=row;});
+  layoverOverrides={};
 }
 function hotelValues(row){return {hotel:row?.hotel_name||'',address:row?.address||'',phone:row?.phone||'',wake:row?.wake_time||'',pickup:row?.pickup_time||'',pickupPlace:row?.pickup_place||'',notes:row?.notes||''};}
 function safeVal(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -1977,41 +1982,68 @@ function nightCount(ms){return Math.floor(ms/(20*3600000));}
 const BASE_AIRPORTS = new Set(["DXB","DWC"]);
 const isBase = code => BASE_AIRPORTS.has(code);
 function groupRotations(flights){
-  const groups=[]; let current=null;
+  const byId=new Map();
+  const unassigned=[];
   for(const f of flights){
-    if(!current){current={flights:[]};groups.push(current);}
-    current.flights.push(f);
-    if(isBase(f.destination)) current=null;
+    if(f.rotationId){
+      if(!byId.has(f.rotationId)) byId.set(f.rotationId,{id:f.rotationId,sequenceNo:f.rotationSequence||999999,status:f.rotationStatus||'planned',flights:[]});
+      byId.get(f.rotationId).flights.push(f);
+    } else unassigned.push(f);
   }
+  const groups=[...byId.values()].sort((a,b)=>a.sequenceNo-b.sequenceNo);
+  if(unassigned.length){
+    let current=null;
+    for(const f of unassigned){if(!current){current={id:null,sequenceNo:999999,flights:[]};groups.push(current);}current.flights.push(f);if(isBase(f.destination))current=null;}
+  }
+  groups.forEach(g=>g.flights.sort((a,b)=>a.start-b.start));
   return groups;
 }
 function rotationRoute(g){const codes=[];g.flights.forEach((f,i)=>{if(!i)codes.push(f.origin);codes.push(f.destination)});return codes;}
-function layoverBetween(a,b){if(!a||!b||a.destination!==b.origin||isBase(a.destination))return null;const ms=b.start-a.end;return ms>0?{code:a.destination,start:a.end,end:b.start,ms}:null;}
+function layoverBetween(a,b){
+  if(!a||!b||a.destination!==b.origin||isBase(a.destination))return null;
+  const ms=b.start-a.end;if(ms<=0)return null;
+  const row=currentLayoverRows.find(x=>x.from_sector_id===a.id&&x.to_sector_id===b.id);
+  return {id:row?.id||null,flightNumber:row?.flight_number||a.number,code:row?.airport_code||a.destination,start:new Date(row?.arrival_at||a.end),end:new Date(row?.departure_at||b.start),ms:row?new Date(row.departure_at).getTime()-new Date(row.arrival_at).getTime():ms};
+}
 function isHotelLayover(lay){return !!lay && lay.ms>=10*3600000;}
 function showSheet(content){let old=document.getElementById("efpSheet");if(old)old.remove();const overlay=document.createElement("div");overlay.id="efpSheet";overlay.className="detail-overlay";overlay.innerHTML=`<div class="detail-sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div><button class="sheet-close" type="button" aria-label="Fermer">Fermer ✕</button>${content}</div>`;overlay.addEventListener("click",e=>{if(e.target===overlay||e.target.closest(".sheet-close"))overlay.remove()});document.body.appendChild(overlay);}
-function showSheet(content){let old=document.getElementById("efpSheet");if(old)old.remove();const overlay=document.createElement("div");overlay.id="efpSheet";overlay.className="detail-overlay";overlay.innerHTML=`<div class="detail-sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div><button class="sheet-close" type="button" aria-label="Fermer">Fermer ✕</button>${content}</div>`;overlay.addEventListener("click",e=>{if(e.target===overlay||e.target.closest(".sheet-close"))overlay.remove()});document.body.appendChild(overlay);}
+
 function flightDetailBlock(f){const dur=durationText(f.end-f.start);return `<section class="rotation-detail-flight"><div class="flight-card-top"><span class="flight-code">${f.number}</span><span class="pill">${dur} de vol</span></div><div class="route">${f.origin} → ${f.destination}</div><div class="detail-airports"><div class="airport-box"><div class="airport-code">${f.origin}</div><b>${cityName(f.origin)}</b><div class="airport-time">${airportTime(f.start,f.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</div><div class="small">${airportTime(f.start,f.origin,{day:"2-digit",month:"short",year:"numeric"})}</div><div class="small">Dubaï : ${airportTime(f.start,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div><div class="airport-box"><div class="airport-code">${f.destination}</div><b>${cityName(f.destination)}</b><div class="airport-time">${airportTime(f.end,f.destination,{hour:"2-digit",minute:"2-digit",hour12:false})}</div><div class="small">${airportTime(f.end,f.destination,{day:"2-digit",month:"short",year:"numeric"})}</div><div class="small">Dubaï : ${airportTime(f.end,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div></div><div class="detail-timeline"><div class="detail-step"><b>Départ</b><div class="small">${f.origin} · ${airportTime(f.start,f.origin,{day:"2-digit",month:"long",hour:"2-digit",minute:"2-digit",hour12:false})}</div></div><div class="detail-step"><b>Vol ${f.number}</b><div class="small">Durée prévue : ${dur}</div><a href="${flightRadarLink(f.number)}" target="_blank" rel="noopener">Suivre sur Flightradar24 ↗</a></div><div class="detail-step"><b>Arrivée</b><div class="small">${f.destination} · ${airportTime(f.end,f.destination,{day:"2-digit",month:"long",hour:"2-digit",minute:"2-digit",hour12:false})}</div></div></div></section>`;}
 function openRotation(g){const route=rotationRoute(g),cityCode=route.find(c=>!isBase(c))||g.flights[0].destination,photo=cityPhotos[cityCode]||"";let html=`<img class="sheet-city-photo" src="${photo}" alt="Vue de ${cityName(cityCode)}" onerror="this.style.display='none'"><div class="label">FICHE DE ROTATION</div><h2 class="sheet-city-title">${cityName(cityCode)} · ${cityCode}</h2><div class="route">${route.join(" → ")}</div><div class="small">${g.flights.length} secteur(s) · aller et retour regroupés</div>`;g.flights.forEach((f,i)=>{html+=flightDetailBlock(f);const next=g.flights[i+1],lay=layoverBetween(f,next);if(lay){if(isHotelLayover(lay))html+=`<button class="layover-link rotation-layover" data-rotation-lay="${i}" type="button"><strong>☾ ESCALE · ${lay.code}</strong><small>${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s) · Voir hôtel / wake-up / pick-up</small></button>`;else html+=`<div class="turnaround-note"><strong>ESCALE · ${lay.code}</strong><small>${durationText(lay.ms)} sur place</small></div>`;}});showSheet(html);document.querySelectorAll("[data-rotation-lay]").forEach(el=>el.addEventListener("click",()=>{const i=Number(el.dataset.rotationLay),lay=layoverBetween(g.flights[i],g.flights[i+1]);if(lay)openLayover(lay,g.flights[i+1]);}));}
 function flightSheetHTML(f,prev,next){return flightDetailBlock(f);}
 function openFlight(f,prev,next){showSheet(flightSheetHTML(f,prev,next));}
 async function openLayover(lay,next){
- const key=lay.code+'_'+lay.start.getTime();
- let profile=cityHotelProfiles[lay.code]||{};let override=layoverOverrides[key]||{};
- let v=hotelValues(Object.keys(override).length?override:profile);
+ const flightNumber=lay.flightNumber||next?.number||'';
+ const key=hotelProfileKey(flightNumber,lay.code);
+ const profile=cityHotelProfiles[key]||{};
+ const v=hotelValues(profile);
  const editable=currentRole==='admin';
  const ro=editable?'':'disabled';
- showSheet(`<div class="label">DÉTAILS DE L’ESCALE</div><h2 style="color:var(--gold)">${cityName(lay.code)} · ${lay.code}</h2><div class="route">${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s)</div><div class="card"><div class="label">HÔTEL & TRANSPORT ${editable?'· MODIFIABLE':'· LECTURE SEULE'}</div><div class="edit-field"><label>Nom de l’hôtel</label><input id="hotelName" value="${safeVal(v.hotel)}" ${ro} placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Adresse</label><input id="hotelAddress" value="${safeVal(v.address)}" ${ro} placeholder="Adresse de l’hôtel"></div><div class="edit-grid"><div class="edit-field"><label>Téléphone</label><input id="hotelPhone" value="${safeVal(v.phone)}" ${ro} placeholder="Téléphone"></div><div class="edit-field"><label>Wake-up call</label><input id="wakeTime" type="time" step="300" value="${safeVal(v.wake)}" ${ro}></div><div class="edit-field"><label>Heure du pick-up</label><input id="pickupTime" type="time" step="300" value="${safeVal(v.pickup)}" ${ro}></div><div class="edit-field"><label>Lieu du pick-up</label><input id="pickupPlace" value="${safeVal(v.pickupPlace)}" ${ro} placeholder="Lobby, entrée…"></div></div><div class="edit-field"><label>Notes</label><textarea id="hotelNotes" ${ro}>${safeVal(v.notes)}</textarea></div>${editable?`<label class="profile-save-option"><input id="saveCityProfile" type="checkbox" ${Object.keys(override).length?'':'checked'}> Enregistrer aussi comme hôtel habituel pour ${cityName(lay.code)}</label><button id="saveLayover" type="button" style="margin-top:12px">Enregistrer les détails</button><button id="deleteLayover" class="secondary" type="button" style="margin-top:8px">Supprimer les détails de cette escale</button><button id="deleteCityProfile" class="secondary" type="button" style="margin-top:8px">Supprimer l’hôtel habituel de cette ville</button>`:''}<div class="small" style="margin-top:10px">${editable?'Les modifications sont synchronisées avec Supabase et visibles sur les autres appareils.':'Informations synchronisées depuis Supabase.'}</div></div>`);
+ showSheet(`<div class="label">DÉTAILS DE L’ESCALE</div><h2 style="color:var(--gold)">${cityName(lay.code)} · ${lay.code}</h2><div class="route">${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s)</div><div class="small">Secteur de référence : ${safeVal(flightNumber||'—')}</div><div class="card"><div class="label">HÔTEL & TRANSPORT ${editable?'· MODIFIABLE':'· LECTURE SEULE'}</div><div class="edit-field"><label>Nom de l’hôtel</label><input id="hotelName" value="${safeVal(v.hotel)}" ${ro} placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Adresse</label><input id="hotelAddress" value="${safeVal(v.address)}" ${ro} placeholder="Adresse de l’hôtel"></div><div class="edit-grid"><div class="edit-field"><label>Téléphone</label><input id="hotelPhone" value="${safeVal(v.phone)}" ${ro} placeholder="Téléphone"></div><div class="edit-field"><label>Wake-up call</label><input id="wakeTime" type="time" step="300" value="${safeVal(v.wake)}" ${ro}></div><div class="edit-field"><label>Heure du pick-up</label><input id="pickupTime" type="time" step="300" value="${safeVal(v.pickup)}" ${ro}></div><div class="edit-field"><label>Lieu du pick-up</label><input id="pickupPlace" value="${safeVal(v.pickupPlace)}" ${ro} placeholder="Lobby, entrée…"></div></div><div class="edit-field"><label>Notes</label><textarea id="hotelNotes" ${ro}>${safeVal(v.notes)}</textarea></div>${editable?`<button id="saveLayover" type="button" style="margin-top:12px">Enregistrer le profil hôtel</button>`:''}<div class="small" style="margin-top:10px">Profil partagé par numéro de vol et destination. Les anciennes versions restent historisées dans Supabase.</div></div>`);
  if(!editable)return;
  document.getElementById('saveLayover').onclick=async()=>{
-  const wake=document.getElementById('wakeTime').value,pickup=document.getElementById('pickupTime').value;if([wake,pickup].some(t=>t&&!/^[0-2]\d:[0-5]\d$/.test(t)||t&&!['00','05','10','15','20','25','30','35','40','45','50','55'].includes(t.slice(3)))){alert('Les minutes doivent être sélectionnées par pas de 5 minutes.');return;}const value={hotel_name:document.getElementById('hotelName').value,address:document.getElementById('hotelAddress').value,phone:document.getElementById('hotelPhone').value,wake_time:wake||null,pickup_time:pickup||null,pickup_place:document.getElementById('pickupPlace').value,notes:document.getElementById('hotelNotes').value};
-  const base={roster_id:ROSTER_ID,airport_code:lay.code,...value,updated_at:new Date().toISOString()};
-  const {error:e1}=await sb.from('layover_overrides').upsert({roster_id:ROSTER_ID,layover_key:key,...value,updated_at:new Date().toISOString()},{onConflict:'roster_id,layover_key'});
-  if(e1){alert('Erreur de synchronisation : '+e1.message);return;}
-  if(document.getElementById('saveCityProfile').checked){const {error:e2}=await sb.from('city_hotel_profiles').upsert(base,{onConflict:'roster_id,airport_code'});if(e2){alert('Escales enregistrée, mais profil habituel non enregistré : '+e2.message);return;}cityHotelProfiles[lay.code]=base;}
-  layoverOverrides[key]={...value,layover_key:key};document.getElementById('saveLayover').textContent='Synchronisé ✓';
+  const wake=document.getElementById('wakeTime').value,pickup=document.getElementById('pickupTime').value;
+  if([wake,pickup].some(t=>t&&!/^[0-2]\d:[0-5]\d$/.test(t)||t&&!['00','05','10','15','20','25','30','35','40','45','50','55'].includes(t.slice(3)))){alert('Les minutes doivent être sélectionnées par pas de 5 minutes.');return;}
+  const hotelName=document.getElementById('hotelName').value.trim();
+  if(!hotelName){alert('Le nom de l’hôtel est obligatoire.');return;}
+  const button=document.getElementById('saveLayover');button.disabled=true;button.textContent='Enregistrement…';
+  const {data,error}=await sb.rpc('save_flight_hotel_profile',{
+    p_roster_id:ROSTER_ID,
+    p_flight_number:flightNumber,
+    p_destination:lay.code,
+    p_hotel_name:hotelName,
+    p_address:document.getElementById('hotelAddress').value,
+    p_phone:document.getElementById('hotelPhone').value,
+    p_wake_time:wake||null,
+    p_pickup_time:pickup||null,
+    p_pickup_place:document.getElementById('pickupPlace').value,
+    p_notes:document.getElementById('hotelNotes').value,
+    p_change_reason:'updated_from_titou_finder_web'
+  });
+  button.disabled=false;
+  if(error){button.textContent='Réessayer';alert('Enregistrement impossible : '+error.message);return;}
+  await loadHotelData();button.textContent='Enregistré ✓';
  };
- document.getElementById('deleteLayover').onclick=async()=>{if(!confirm('Supprimer les informations spécifiques à cette escale ?'))return;const {error}=await sb.from('layover_overrides').delete().eq('roster_id',ROSTER_ID).eq('layover_key',key);if(error){alert('Suppression impossible : '+error.message);return;}delete layoverOverrides[key];document.getElementById('deleteLayover').textContent='Exception supprimée ✓';};
- document.getElementById('deleteCityProfile').onclick=async()=>{if(!confirm('Supprimer le profil hôtel habituel de cette ville ?'))return;const {error}=await sb.from('city_hotel_profiles').delete().eq('roster_id',ROSTER_ID).eq('airport_code',lay.code);if(error){alert('Suppression impossible : '+error.message);return;}delete cityHotelProfiles[lay.code];document.getElementById('deleteCityProfile').textContent='Profil habituel supprimé ✓';};
 }
 function rotationCardHTML(g,i){const route=rotationRoute(g);const first=g.flights[0],cityCode=route.find(c=>!isBase(c))||first.destination,photo=cityPhotos[cityCode]||"",sectors=g.flights.map(f=>f.number).join(" · "),total=totalFlightTimeText(g.flights);return `<article class="flight-card rotation-card destination-card" tabindex="0" role="button" data-rotation-index="${i}" aria-label="Détails de la rotation vers ${cityName(cityCode)}"><img class="destination-photo rotation-photo" src="${photo}" alt="Vue de ${cityName(cityCode)}" loading="lazy" onerror="this.style.display='none'"><div class="rotation-card-body"><div class="flight-card-top"><span class="rotation-city-title">${cityName(cityCode)}</span><span class="pill">${g.flights.length} vol(s)</span></div><div class="route" style="margin-top:8px">${route.join(' <span style="color:var(--cyan)">→</span> ')}</div><div class="flight-time">${sectors}</div><div class="small">${airportTime(first.start,first.origin,{day:"2-digit",month:"short",year:"numeric"})} · <strong class="rotation-total-time">${total} de vol</strong></div></div></article>`;}
 function render(flights){
@@ -2022,7 +2054,7 @@ function render(flights){
  const visibleFlights=flights.filter(f=>f.end.getTime()+6*3600000>now.getTime());
  const active=visibleFlights.find(f=>f.start<=now&&f.end>now),next=active||visibleFlights.find(f=>f.start>now);
  renderGlobe(visibleFlights);
- if(!next){content.innerHTML='<div class="empty">Aucun vol futur reconnu dans les 6 prochaines heures. Les secteurs terminés ont été masqués.</div>';startAdsbTracking(null);(async()=>{await loadFlightHistory(flights);})();return;}
+ if(!next){content.innerHTML='<div class="empty">Aucun vol futur reconnu dans les 6 prochaines heures. Les secteurs terminés ont été masqués.</div>';startAdsbTracking(null);(async()=>{if(currentRole==='admin')await syncFlightHistory(flights);await loadFlightHistory(flights);})();return;}
  const rotations=groupRotations(visibleFlights),totalMs=visibleFlights.reduce((s,f)=>s+flightDurationMs(f),0);
  const nights=visibleFlights.reduce((s,f,i)=>{const l=layoverBetween(f,visibleFlights[i+1]);return s+(l&&isHotelLayover(l)?nightCount(l.ms):0)},0);
  const rotationHTML=rotations.map((g,i)=>rotationCardHTML(g,i)).join("");
@@ -2038,7 +2070,7 @@ function render(flights){
  content.querySelectorAll("[data-preview-layover]").forEach(el=>el.addEventListener("click",()=>{const [rotationIndex,layoverIndex]=el.dataset.previewLayover.split(":").map(Number);const g=rotations[rotationIndex];if(!g)return;const tab=content.querySelector('[data-tab="flights"]');if(tab)tab.click();openRotation(g);const f=g.flights[layoverIndex],nextFlight=g.flights[layoverIndex+1],lay=layoverBetween(f,nextFlight);if(lay)setTimeout(()=>openLayover(lay,nextFlight),80);}));
  content.querySelectorAll("[data-escale-index]").forEach(el=>el.addEventListener("click",()=>{const item=layovers[Number(el.dataset.escaleIndex)];if(item)openLayover(item.lay,item.next);}));
  startAdsbTracking(active);
- (async()=>{await Promise.all([loadFlightHistory(flights).catch(()=>{}),loadHotelData()]);const stats=historyStats();const y=document.getElementById('yearFlightTotal'),r=document.getElementById('rollingFlightTotal');if(y)y.textContent=stats.year;if(r)r.textContent=stats.rolling;})();
+ (async()=>{await loadFlightHistory(flights);const stats=historyStats();const y=document.getElementById('yearFlightTotal'),r=document.getElementById('rollingFlightTotal');if(y)y.textContent=stats.year;if(r)r.textContent=stats.rolling;})();
  if(active)startLandingCountdown();
  if(returnCountdownInterval)clearInterval(returnCountdownInterval);
  updateReturnCountdown();
@@ -2197,69 +2229,82 @@ async function getUserRole(userId) {
   return data.role;
 }
 
-async function fetchRemoteRoster() {
-  const {data,error}=await sb
-    .from("flight_sectors")
-    .select("id,rotation_id,flight_number,origin,destination,scheduled_departure_utc,scheduled_arrival_utc,status,needs_admin_review")
-    .eq("roster_id",ROSTER_ID)
-    .in("status",["planned","completed_auto"])
-    .order("scheduled_departure_utc",{ascending:true});
-  if (error) throw error;
-  return data || [];
-}
-
-// V4.9 reads the normalized sector model. The legacy ICS write path is disabled.
-async function saveRemoteRoster() {
-  throw new Error("L’import du roster se fait désormais depuis Scriptable V4.9.");
-}
-async function clearRemoteRoster() {
-  throw new Error("La suppression du roster est désactivée dans cette version.");
-}
-
 // =====================================================
 // AUTOMATIC REALTIME SYNCHRONIZATION
 // =====================================================
 
 function subscribeToRosterChanges() {
-  if (rosterChannel) { sb.removeChannel(rosterChannel); rosterChannel=null; }
-  rosterChannel = sb.channel("titou-v49-sector-sync")
-    .on("postgres_changes",{
-      event:"*",schema:"public",table:"flight_sectors",filter:`roster_id=eq.${ROSTER_ID}`
-    },async()=>{ if(currentUser) await loadSharedRoster(); })
-    .subscribe(status=>{
-      if(status==="CHANNEL_ERROR") $("#status").textContent="Erreur de synchronisation temps réel.";
-    });
+  if(rosterChannel){sb.removeChannel(rosterChannel);rosterChannel=null;}
+  const refresh=async()=>{
+    if(!currentUser)return;
+    $('#status').textContent='Mise à jour des données V4.9…';
+    await loadSharedRoster();
+  };
+  rosterChannel=sb.channel('titou-v49-live-sync')
+    .on('postgres_changes',{event:'*',schema:'public',table:'flight_sectors',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
+    .on('postgres_changes',{event:'*',schema:'public',table:'flight_rotations',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
+    .on('postgres_changes',{event:'*',schema:'public',table:'layovers',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
+    .on('postgres_changes',{event:'*',schema:'public',table:'flight_hotel_profiles',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
+    .subscribe(status=>{if(status==='CHANNEL_ERROR')$('#status').textContent='Synchronisation temps réel indisponible. Utilise Actualiser.';});
 }
 
-// =====================================================
-// LOAD SHARED ROSTER
-// =====================================================
+async function fetchV49Roster(){
+  const [sectorResult,rotationResult,layoverResult]=await Promise.all([
+    sb.from('flight_sectors')
+      .select('id,roster_id,rotation_id,current_version,flight_number,origin,destination,scheduled_departure_utc,scheduled_arrival_utc,origin_timezone,destination_timezone,status,source_event_id,source_fingerprint,needs_admin_review')
+      .eq('roster_id',ROSTER_ID)
+      .in('status',['planned','completed_auto'])
+      .order('scheduled_departure_utc',{ascending:true}),
+    sb.from('flight_rotations')
+      .select('id,roster_id,sequence_no,departure_base,started_at,ended_at,return_base,status,version,merged_into_rotation_id')
+      .eq('roster_id',ROSTER_ID)
+      .neq('status','merged')
+      .order('sequence_no',{ascending:true}),
+    sb.from('layovers')
+      .select('id,roster_id,airport_code,flight_number,from_sector_id,to_sector_id,arrival_at,departure_at')
+      .eq('roster_id',ROSTER_ID)
+      .order('arrival_at',{ascending:true})
+  ]);
+  if(sectorResult.error)throw sectorResult.error;
+  if(rotationResult.error)throw rotationResult.error;
+  if(layoverResult.error)throw layoverResult.error;
+  currentSectorRows=sectorResult.data||[];
+  currentRotationRows=rotationResult.data||[];
+  currentLayoverRows=layoverResult.data||[];
+  const rotationsById=new Map(currentRotationRows.map(r=>[r.id,r]));
+  return currentSectorRows.map(row=>{
+    const rotation=rotationsById.get(row.rotation_id);
+    const start=new Date(row.scheduled_departure_utc),end=new Date(row.scheduled_arrival_utc);
+    if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)return null;
+    return {
+      id:row.id,rotationId:row.rotation_id,rotationSequence:rotation?.sequence_no??999999,
+      rotationStatus:rotation?.status||'planned',number:row.flight_number,
+      origin:row.origin,destination:row.destination,start,end,
+      status:row.status,needsAdminReview:!!row.needs_admin_review,
+      sourceEventId:row.source_event_id,sourceFingerprint:row.source_fingerprint
+    };
+  }).filter(Boolean);
+}
 
-async function loadSharedRoster() {
-  if (!currentUser) return;
-  $("#status").textContent="Chargement des secteurs V4.9…";
-  try {
-    const rows=await fetchRemoteRoster();
-    const flights=rows.map(row=>({
-      id:row.id,
-      number:String(row.flight_number),
-      origin:row.origin,
-      destination:row.destination,
-      start:new Date(row.scheduled_departure_utc),
-      end:new Date(row.scheduled_arrival_utc),
-      rotationId:row.rotation_id,
-      needsAdminReview:!!row.needs_admin_review
-    })).filter(f=>Number.isFinite(f.start.getTime())&&Number.isFinite(f.end.getTime())&&f.end>f.start);
+async function loadSharedRoster(){
+  if(!currentUser)return;
+  $('#status').textContent='Chargement des rotations et secteurs V4.9…';
+  try{
+    const flights=await fetchV49Roster();
+    await loadHotelData();
     if(!flights.length){
-      $("#content").innerHTML='<div class="empty">Aucun secteur actif dans le roster V4.9.</div>';
-      const globeSection=$("#globeSection"); if(globeSection) globeSection.style.display="none";
-      $("#status").textContent="Aucun secteur actif trouvé.";
+      $('#content').innerHTML='<div class="empty">Aucun secteur actif dans le roster Staging. Lance la synchronisation CrewPulse depuis Scriptable puis actualise.</div>';
+      const globeSection=$('#globeSection');if(globeSection)globeSection.style.display='none';
+      $('#status').textContent='Connecté à Supabase Staging · aucun secteur actif.';
       return;
     }
     render(flights);
-    $("#status").textContent=`${flights.length} secteur(s) chargé(s) depuis le modèle V4.9.`;
-  } catch(err) {
-    $("#status").textContent="Erreur de lecture V4.9 : "+err.message;
+    const reviewCount=flights.filter(f=>f.needsAdminReview).length;
+    $('#status').textContent=`V4.9 Staging synchronisé · ${flights.length} secteur(s) actif(s) · ${currentRotationRows.length} rotation(s) · ${currentLayoverRows.length} escale(s)${reviewCount?` · ${reviewCount} secteur(s) à vérifier par Admin`:''}.`;
+  }catch(err){
+    console.error('Erreur de chargement V4.9:',err);
+    $('#status').textContent='Erreur de synchronisation V4.9 : '+err.message;
+    $('#content').innerHTML='<div class="empty">Impossible de charger les données V4.9 depuis Supabase. Vérifie la connexion et les droits du compte.</div>';
   }
 }
 
@@ -2346,55 +2391,14 @@ async function handleSession(session) {
 // CLEAR ROSTER - ADMIN ONLY
 // =====================================================
 
-$("#clear").addEventListener("click",async()=>{
-  if (currentRole!=="admin") return;
-
-  const confirmed=confirm(
-    "Effacer le calendrier partagé pour tous les utilisateurs ?"
-  );
-
-  if (!confirmed) return;
-
-  $("#status").textContent="Effacement du calendrier partagé…";
-
-  try {
-    await clearRemoteRoster();
-
-    localStorage.removeItem(STORAGE_KEY);
-
-    if (countdownInterval) {
-      clearInterval(countdownInterval);
-      countdownInterval=null;
-    }
-
-    if (weatherInterval) {
-      clearInterval(weatherInterval);
-      weatherInterval=null;
-    }
-
-    if (globeUpdateInterval) {
-      clearInterval(globeUpdateInterval);
-      globeUpdateInterval=null;
-    }
-
-    globeFlights=[];
-    globeFocusKey=null;
-
-    if (globeInstance) updateGlobe();
-
-    const globeSection=$("#globeSection");
-    if (globeSection) globeSection.style.display="none";
-
-    $("#content").innerHTML=
-      '<div class="empty">Calendrier effacé. Importe un nouveau fichier .ics pour recommencer.</div>';
-
-    $("#status").textContent=
-      "Calendrier partagé effacé.";
-
-  } catch(err) {
-    $("#status").textContent=
-      "Impossible d’effacer le calendrier : "+err.message;
-  }
+$('#clear').addEventListener('click',async()=>{
+  if(currentRole!=='admin')return;
+  if(!confirm('Réinitialiser uniquement l’affichage local ? Les données Supabase ne seront pas supprimées.'))return;
+  if(countdownInterval){clearInterval(countdownInterval);countdownInterval=null;}
+  if(weatherInterval){clearInterval(weatherInterval);weatherInterval=null;}
+  if(globeUpdateInterval){clearInterval(globeUpdateInterval);globeUpdateInterval=null;}
+  globeFlights=[];globeFocusKey=null;
+  await loadSharedRoster();
 });
 
 // =====================================================
