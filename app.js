@@ -1905,7 +1905,9 @@ async function loadFlightHistory(fallback){
   if(!flightHistory.length && fallback) flightHistory=fallback.map(sectorRow);
 }
 function normalizeHotelFlightNumber(value){
-  const digits=String(value||'').trim().toUpperCase().replace(/^EK/,'').replace(/^0+(?=\\d)/,'');
+  const raw=String(value||'').trim().toUpperCase();
+  if(raw==='*')return '*';
+  const digits=raw.replace(/^EK/,'').replace(/^0+(?=\\d)/,'');
   return digits ? `EK${digits}` : '';
 }
 function hotelProfileKey(flightNumber,destination){
