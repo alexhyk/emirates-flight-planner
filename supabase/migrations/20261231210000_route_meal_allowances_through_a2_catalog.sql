@@ -60,7 +60,7 @@ BEGIN
 
   -- Without a saved selection, permit only a unique match against a named A2 hotel.
   IF v_catalog_id IS NULL AND v_flight_number IS NOT NULL AND v_destination IS NOT NULL THEN
-    SELECT count(*), min(q.id)
+    SELECT count(*), (array_agg(q.id))[1]
       INTO v_match_count, v_catalog_id
     FROM (
       SELECT c.id
