@@ -37,12 +37,14 @@ Deno.serve(async (req: Request) => {
       Accept: "application/json",
     };
 
-    const currencyResponse = await fetch(
-      `${supabaseUrl}/rest/v1/destination_meal_rates?select=currency&currency=not.is.null`,
-      { headers },
-    );
-    if (!currencyResponse.ok) throw new Error(`Currency list query failed: ${currencyResponse.status}`);
+    const [currencyResponse, a2CurrencyResponse] = await Promise.all([
+      fetch(`${supabaseUrl}/rest/v1/destination_meal_rates?select=currency&currency=not.is.null`, { headers }),
+      fetch(`${supabaseUrl}/rest/v1/a2_hotel_catalog?select=currency`, { headers }),
+    ]);
+    if (!currencyResponse.ok) throw new Error(`Meal currency list query failed: ${currencyResponse.status}`);
+    if (!a2CurrencyResponse.ok) throw new Error(`A2 currency list query failed: ${a2CurrencyResponse.status}`);
     const tariffRows = await currencyResponse.json();
+    const a2CurrencyRows = await a2CurrencyResponse.json();
     const configuredCurrencies = [
       "EUR","USD","GBP","INR","CHF","CAD","AUD","SGD","JPY","CNY","HKD",
       "THB","MYR","IDR","PHP","KRW","NZD","SAR","QAR","KWD","BHD","OMR",
@@ -51,6 +53,8 @@ Deno.serve(async (req: Request) => {
     const currencies = [...new Set([
       ...configuredCurrencies,
       ...(tariffRows as Array<{ currency?: string }>)
+        .map(row => String(row.currency ?? "").trim().toUpperCase()),
+      ...(a2CurrencyRows as Array<{ currency?: string }>)
         .map(row => String(row.currency ?? "").trim().toUpperCase()),
     ].filter(code => /^[A-Z]{3}$/.test(code) && code !== "AED"))].sort();
 
