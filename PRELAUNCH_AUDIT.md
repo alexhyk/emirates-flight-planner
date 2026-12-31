@@ -15,6 +15,7 @@ Production : aucune fusion dans Staging ni déploiement de l'application. Les mi
 - Migration préparée pour rattacher les trois tarifs MXP futurs (01/01/2027) au profil TRIBE / vol 101, au lieu de les laisser orphelins.
 - Fonction Edge `daily-fx-rates` déployée en version 7. L'appel Cron est authentifié par un secret conservé dans Vault et vérifié par une RPC réservée à `service_role` ; le catalogue A2 et l'écriture des taux passent par des RPC `SECURITY DEFINER` réservées à `service_role` afin d'éviter les refus 403 de PostgREST.
 - Ajout d'un workflow GitHub Actions pour contrôler la syntaxe de `app.js` et vérifier la fonction Edge avec `deno check` à chaque push sur la branche de préparation.
+- Contrôle Supabase : retrait confirmé de l'exécution `anon` sur les deux surcharges de `resolve_destination_meal_rate` et sur `rls_auto_enable()` ; les fonctions sensibles restent accessibles uniquement selon leurs rôles prévus.
 - Le formulaire de dépenses lit désormais le taux archivé correspondant à la date (ou au dernier jour disponible dans une fenêtre maximale de 7 jours) ; en l'absence de taux, l'Admin doit saisir un taux manuel. Les devises LKR, MUR et SCR ont été ajoutées au sélecteur de dépenses.
 
 ## État des données constaté
