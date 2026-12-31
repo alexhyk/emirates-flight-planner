@@ -2,7 +2,9 @@
 -- Explicit flight+destination selection wins. Automatic matching is allowed only
 -- for one uniquely matching named A2 hotel. Ambiguous/unmatched cases retain
 -- the legacy destination_meal_rates fallback.
-CREATE OR REPLACE FUNCTION public.resolve_destination_meal_rate(
+DROP FUNCTION IF EXISTS public.resolve_destination_meal_rate(uuid, uuid, text, date);
+
+CREATE FUNCTION public.resolve_destination_meal_rate(
   p_roster_id uuid,
   p_hotel_profile_id uuid,
   p_meal_type text,
@@ -11,7 +13,7 @@ CREATE OR REPLACE FUNCTION public.resolve_destination_meal_rate(
 RETURNS TABLE(
   meal_rate_id uuid,
   local_amount numeric,
-  local_currency character,
+  local_currency text,
   fx_id uuid,
   fx_rate numeric,
   amount_aed numeric
@@ -115,7 +117,7 @@ BEGIN
       RETURN QUERY SELECT
         NULL::uuid,
         v_local_amount,
-        v_currency::character,
+        v_currency::text,
         v_fx_id,
         v_fx_rate,
         CASE
