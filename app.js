@@ -40,6 +40,7 @@ let layoverOverrides = {};
 let currentLayoverRows = [];
 let currentRotationRows = [];
 let currentSectorRows = [];
+let currentAllowanceRows = [];
 let adsbTimer = null;
 let adsbCurrent = null;
 
@@ -2013,6 +2014,13 @@ function flightDetailBlock(f){const dur=durationText(f.end-f.start);return `<sec
 function openRotation(g){const route=rotationRoute(g),cityCode=route.find(c=>!isBase(c))||g.flights[0].destination,photo=cityPhotos[cityCode]||"";let html=`<img class="sheet-city-photo" src="${photo}" alt="Vue de ${cityName(cityCode)}" onerror="this.style.display='none'"><div class="label">FICHE DE ROTATION</div><h2 class="sheet-city-title">${cityName(cityCode)} · ${cityCode}</h2><div class="route">${route.join(" → ")}</div><div class="small">${g.flights.length} secteur(s) · aller et retour regroupés</div>`;g.flights.forEach((f,i)=>{html+=flightDetailBlock(f);const next=g.flights[i+1],lay=layoverBetween(f,next);if(isDisplayedLayover(lay)){if(isHotelLayover(lay))html+=`<button class="layover-link rotation-layover" data-rotation-lay="${i}" type="button"><strong>☾ ESCALE · ${lay.code}</strong><small>${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s) · Voir hôtel / wake-up / pick-up</small></button>`;else html+=`<div class="turnaround-note"><strong>ESCALE · ${lay.code}</strong><small>${durationText(lay.ms)} sur place · sans fiche hôtel</small></div>`;}});showSheet(html);document.querySelectorAll("[data-rotation-lay]").forEach(el=>el.addEventListener("click",()=>{const i=Number(el.dataset.rotationLay),lay=layoverBetween(g.flights[i],g.flights[i+1]);if(lay)openLayover(lay,g.flights[i+1]);}));}
 function flightSheetHTML(f,prev,next){return flightDetailBlock(f);}
 function openFlight(f,prev,next){showSheet(flightSheetHTML(f,prev,next));}
+function allowanceStatusLabel(s){return ({calculated:'Calculée',pending_rate:'Taux manquant',pending:'En attente',validated:'Validée',rejected:'Refusée'})[s]||s||'Statut inconnu';}
+function allowanceTypeLabel(t){return ({flight_hour:'Flight Allowance',flight:'Flight Allowance',breakfast:'Breakfast',lunch:'Lunch',dinner:'Dinner',destination:'Destination Allowance',destination_allowance:'Destination Allowance'})[t]||String(t||'Indemnité').replaceAll('_',' ');}
+function allowanceAmountText(r){const a=r.amount_aed==null?null:Number(r.amount_aed),o=r.original_amount==null?null:Number(r.original_amount),c=String(r.original_currency||'').trim();return o!=null&&c?o.toFixed(2)+' '+c+' → '+(a==null?'—':a.toFixed(2)+' AED'):a==null?'Montant en attente':a.toFixed(2)+' AED';}
+function allowanceCardHTML(r){return '<article class="allowance-row"><div class="allowance-row-head"><strong>'+escapeFinanceHTML(allowanceTypeLabel(r.allowance_type))+'</strong><span class="allowance-status">'+escapeFinanceHTML(allowanceStatusLabel(r.calculation_status))+'</span></div><div class="allowance-amount">'+escapeFinanceHTML(allowanceAmountText(r))+'</div><div class="small">'+escapeFinanceHTML(r.destination||'')+(r.local_service_date?' · '+escapeFinanceHTML(r.local_service_date):'')+'</div>'+(r.exchange_rate_id?'<div class="small">Conversion enregistrée · référence FX conservée</div>':'')+'</article>';}
+function layoverAllowanceRows(l){const tz=airportDB[l.code]?.tz||'UTC';const dateOf=v=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(v));const start=dateOf(l.start),end=dateOf(l.end);return currentAllowanceRows.filter(r=>String(r.destination||'').toUpperCase()===String(l.code).toUpperCase()&&r.local_service_date&&r.local_service_date>=start&&r.local_service_date<=end);}
+function allowanceSectionHTML(rows,empty){if(!rows.length)return '<div class="allowance-empty">'+empty+'</div>';const total=rows.reduce((s,r)=>s+(r.amount_aed==null?0:Number(r.amount_aed)),0),known=rows.filter(r=>r.amount_aed!=null).length;return '<div class="allowance-list">'+rows.map(allowanceCardHTML).join('')+'</div><div class="allowance-total"><span>Total calculé</span><strong>'+(known?total.toFixed(2)+' AED':'—')+'</strong></div>';}
+function financeAllowancesHTML(){const groups=[{title:'Flight Allowance',items:currentAllowanceRows.filter(r=>['flight_hour','flight'].includes(r.allowance_type))},{title:'Meal Allowances',items:currentAllowanceRows.filter(r=>['breakfast','lunch','dinner'].includes(r.allowance_type))},{title:'Destination Allowances',items:currentAllowanceRows.filter(r=>!['flight_hour','flight','breakfast','lunch','dinner'].includes(r.allowance_type))}];return '<section class="card allowance-panel"><div class="label">FINANCES · ALLOWANCES</div><div class="allowance-intro">Indemnités calculées et enregistrées pour le roster. Les montants en attente ne sont pas inclus dans les totaux.</div>'+groups.map(g=>'<section class="allowance-group"><h3>'+g.title+'</h3>'+allowanceSectionHTML(g.items,'Aucune indemnité dans cette catégorie.')+'</section>').join('')+'</section>';}
 async function openLayover(lay,next){
  const flightNumber=lay.flightNumber||next?.number||'';
  const key=hotelProfileKey(flightNumber,lay.code);
@@ -2020,7 +2028,7 @@ async function openLayover(lay,next){
  const v=hotelValues(profile);
  const editable=currentRole==='admin';
  const ro=editable?'':'disabled';
- showSheet(`<div class="label">DÉTAILS DE L’ESCALE</div><h2 style="color:var(--gold)">${cityName(lay.code)} · ${lay.code}</h2><div class="route">${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s)</div><div class="small">Secteur de référence : ${safeVal(flightNumber||'—')}</div><div class="card"><div class="label">HÔTEL & TRANSPORT ${editable?'· MODIFIABLE':'· LECTURE SEULE'}</div><div class="edit-field"><label>Nom de l’hôtel</label><input id="hotelName" value="${safeVal(v.hotel)}" ${ro} placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Adresse</label><input id="hotelAddress" value="${safeVal(v.address)}" ${ro} placeholder="Adresse de l’hôtel"></div><div class="edit-grid"><div class="edit-field"><label>Téléphone</label><input id="hotelPhone" value="${safeVal(v.phone)}" ${ro} placeholder="Téléphone"></div><div class="edit-field"><label>Wake-up call</label><input id="wakeTime" type="time" step="300" value="${safeVal(v.wake)}" ${ro}></div><div class="edit-field"><label>Heure du pick-up</label><input id="pickupTime" type="time" step="300" value="${safeVal(v.pickup)}" ${ro}></div><div class="edit-field"><label>Lieu du pick-up</label><input id="pickupPlace" value="${safeVal(v.pickupPlace)}" ${ro} placeholder="Lobby, entrée…"></div></div><div class="edit-field"><label>Notes</label><textarea id="hotelNotes" ${ro}>${safeVal(v.notes)}</textarea></div>${editable?`<button id="saveLayover" type="button" style="margin-top:12px">Enregistrer le profil hôtel</button>`:''}<div class="small" style="margin-top:10px">Profil partagé par numéro de vol et destination. Les anciennes versions restent historisées dans Supabase.</div></div>`);
+ showSheet(`<div class="label">DÉTAILS DE L’ESCALE</div><h2 style="color:var(--gold)">${cityName(lay.code)} · ${lay.code}</h2><div class="route">${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s)</div><div class="small">Secteur de référence : ${safeVal(flightNumber||'—')}</div><div class="card"><div class="label">HÔTEL & TRANSPORT ${editable?'· MODIFIABLE':'· LECTURE SEULE'}</div><div class="edit-field"><label>Nom de l’hôtel</label><input id="hotelName" value="${safeVal(v.hotel)}" ${ro} placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Adresse</label><input id="hotelAddress" value="${safeVal(v.address)}" ${ro} placeholder="Adresse de l’hôtel"></div><div class="edit-grid"><div class="edit-field"><label>Téléphone</label><input id="hotelPhone" value="${safeVal(v.phone)}" ${ro} placeholder="Téléphone"></div><div class="edit-field"><label>Wake-up call</label><input id="wakeTime" type="time" step="300" value="${safeVal(v.wake)}" ${ro}></div><div class="edit-field"><label>Heure du pick-up</label><input id="pickupTime" type="time" step="300" value="${safeVal(v.pickup)}" ${ro}></div><div class="edit-field"><label>Lieu du pick-up</label><input id="pickupPlace" value="${safeVal(v.pickupPlace)}" ${ro} placeholder="Lobby, entrée…"></div></div><div class="edit-field"><label>Notes</label><textarea id="hotelNotes" ${ro}>${safeVal(v.notes)}</textarea></div>${editable?`<button id="saveLayover" type="button" style="margin-top:12px">Enregistrer le profil hôtel</button>`:''}<div class="small" style="margin-top:10px">Profil partagé par numéro de vol et destination. Les anciennes versions restent historisées dans Supabase.</div></div><section class="card allowance-panel layover-allowance-panel"><div class="label">ALLOWANCES · CETTE ESCALE</div>${allowanceSectionHTML(layoverAllowanceRows(lay),'Aucune allowance calculée pour cette escale à ce jour. Les droits repas seront affichés après calcul des indemnités.')}</section>`);
  if(!editable)return;
  document.getElementById('saveLayover').onclick=async()=>{
   const wake=document.getElementById('wakeTime').value,pickup=document.getElementById('pickupTime').value;
@@ -2127,6 +2135,7 @@ function financePanelHTML() {
       ` : `<div class="small">Consultation uniquement · la création et la modification des dépenses sont réservées à Admin.</div>`}
     </section>
     ${canEdit ? delayReviewPanelHTML() : ""}
+    ${financeAllowancesHTML()}
     <section class="card">
       <div class="label">HISTORIQUE DES DÉPENSES</div>
       <div id="financeExpenseList"><div class="small">Chargement des dépenses…</div></div>
@@ -2670,6 +2679,7 @@ function subscribeToRosterChanges() {
     .on('postgres_changes',{event:'*',schema:'public',table:'flight_rotations',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'layovers',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'flight_hotel_profiles',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
+    .on('postgres_changes',{event:'*',schema:'public',table:'allowances',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'expenses',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .subscribe(status=>{if(status==='CHANNEL_ERROR')$('#status').textContent='Synchronisation temps réel indisponible. Utilise Actualiser.';});
 }
@@ -2717,6 +2727,9 @@ async function loadSharedRoster(){
   $('#status').textContent='Chargement des rotations et secteurs V4.9…';
   try{
     const flights=await fetchV49Roster();
+    const allowanceResult=await sb.from('allowances').select('id,rotation_id,sector_id,allowance_type,destination,local_service_date,period_start_utc,period_end_utc,duration_minutes,rate_aed,amount_aed,calculation_status,calculation_data,original_amount,original_currency,exchange_rate_id,created_at').eq('roster_id',ROSTER_ID).order('local_service_date',{ascending:false});
+    if(allowanceResult.error)throw allowanceResult.error;
+    currentAllowanceRows=allowanceResult.data||[];
     await loadHotelData();
     if(!flights.length){
       $('#content').innerHTML='<div class="empty">Aucun secteur actif dans le roster Staging. Lance la synchronisation CrewPulse depuis Scriptable puis actualise.</div>';
