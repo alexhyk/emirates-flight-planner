@@ -14,6 +14,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 - Correction SQL préparée pour appliquer la même normalisation des numéros de vol dans le calcul serveur des indemnités repas.
 - Migration préparée pour rattacher les trois tarifs MXP futurs (01/01/2027) au profil TRIBE / vol 101, au lieu de les laisser orphelins.
 - Fonction Edge préparée pour collecter chaque jour les taux AED de toutes les devises de dépenses et de tarifs repas ; migration Cron préparée, protégée par un secret Vault.
+- Le formulaire de dépenses lit désormais le taux archivé correspondant à la date (ou au dernier jour disponible dans une fenêtre maximale de 7 jours) ; en l'absence de taux, l'Admin doit saisir un taux manuel. Les devises LKR, MUR et SCR ont été ajoutées au sélecteur de dépenses.
 
 ## État des données constaté
 
@@ -22,7 +23,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 - Aucun profil n'est dépourvu de l'un des trois types de repas (petit-déjeuner, déjeuner, dîner).
 - Trois tarifs MXP datés du 01/01/2027 n'étaient rattachés à aucun profil ; une migration de rattachement est préparée.
 - Les devises de tarifs observées sont AUD, BRL, EUR, GBP, MAD, MUR et SCR.
-- Des taux EUR/AED et MAD/AED existent ; aucun taux AUD/AED, BRL/AED, GBP/AED, MUR/AED ou SCR/AED n'a été trouvé dans la table FX au moment de l'audit.
+- Des taux EUR/AED et MAD/AED existent ; aucun taux AUD/AED, BRL/AED, GBP/AED, MUR/AED ou SCR/AED n'a été trouvé dans la table FX au moment de l'audit. Aucun frais enregistré n'était présent dans le roster au moment de la vérification.
 
 ## Points bloquants avant production
 
