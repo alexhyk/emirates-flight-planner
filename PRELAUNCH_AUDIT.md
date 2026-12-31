@@ -1,8 +1,8 @@
 # Titou Finder — pré-lancement / staging
 
-Date de l'audit : 31 décembre 2026  
+Date de mise à jour : 31 décembre 2026  
 Branche de travail : `prelaunch-review-20261231` (créée depuis `Staging`)  
-Production : aucune fusion, aucun déploiement, aucune migration appliquée pendant cet audit.
+Production : aucune fusion dans Staging ni déploiement de l'application. Les migrations FX/A2 et la fonction Edge FX ont toutefois été appliquées au projet Supabase actif, conformément à l'autorisation donnée pour ce chantier.
 
 ## Corrections préparées
 
@@ -13,7 +13,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 - Migration préparée pour limiter l'accès aux fonctions de résolution des tarifs et retirer l'accès API à `rls_auto_enable()`.
 - Correction SQL préparée pour appliquer la même normalisation des numéros de vol dans le calcul serveur des indemnités repas.
 - Migration préparée pour rattacher les trois tarifs MXP futurs (01/01/2027) au profil TRIBE / vol 101, au lieu de les laisser orphelins.
-- Fonction Edge préparée pour collecter chaque jour les taux AED de toutes les devises de dépenses et de tarifs repas ; migration Cron préparée, protégée par un secret Vault.
+- Fonction Edge `daily-fx-rates` déployée en version 7. L'appel Cron est authentifié par un secret conservé dans Vault et vérifié par une RPC réservée à `service_role` ; le catalogue A2 et l'écriture des taux passent par des RPC `SECURITY DEFINER` réservées à `service_role` afin d'éviter les refus 403 de PostgREST.
 - Ajout d'un workflow GitHub Actions pour contrôler la syntaxe de `app.js` et vérifier la fonction Edge avec `deno check` à chaque push sur la branche de préparation.
 - Le formulaire de dépenses lit désormais le taux archivé correspondant à la date (ou au dernier jour disponible dans une fenêtre maximale de 7 jours) ; en l'absence de taux, l'Admin doit saisir un taux manuel. Les devises LKR, MUR et SCR ont été ajoutées au sélecteur de dépenses.
 
@@ -24,7 +24,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 - Aucun profil n'est dépourvu de l'un des trois types de repas (petit-déjeuner, déjeuner, dîner).
 - Trois tarifs MXP datés du 01/01/2027 n'étaient rattachés à aucun profil ; une migration de rattachement est préparée.
 - Les devises de tarifs observées sont AUD, BRL, EUR, GBP, MAD, MUR et SCR.
-- Des taux EUR/AED et MAD/AED existent ; aucun taux AUD/AED, BRL/AED, GBP/AED, MUR/AED ou SCR/AED n'a été trouvé dans la table FX au moment de l'audit. Aucun frais enregistré n'était présent dans le roster au moment de la vérification.
+- Après correction et exécution manuelle réussie de la fonction FX le 31/12/2026, les 48 devises du catalogue A2 disposent toutes d'un taux vers AED au 31/12/2026. La table contient 54 devises distinctes au total (48 A2 + devises configurées supplémentaires). Le fournisseur ne fournit pas d'historique complet ; les dates antérieures au premier taux archivé restent en saisie manuelle.
 
 ## Points bloquants avant production
 
@@ -36,6 +36,6 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 
 ## Garde-fous
 
-- Les migrations présentes dans ce dossier sont préparées mais non appliquées à la base active.
+- Les migrations A2/FX déjà appliquées sont historisées dans ce dossier ; les autres migrations métier restent à auditer avant intégration.
 - Cette branche n'est pas la branche `Staging` publiée et ne doit pas être fusionnée avant la validation des points bloquants.
 - Ne pas considérer les tests SQL de lecture comme une validation complète du parcours applicatif.
