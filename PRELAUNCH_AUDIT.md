@@ -1,0 +1,36 @@
+# Titou Finder — pré-lancement / staging
+
+Date de l'audit : 31 décembre 2026  
+Branche de travail : `prelaunch-review-20261231` (créée depuis `Staging`)  
+Production : aucune fusion, aucun déploiement, aucune migration appliquée pendant cet audit.
+
+## Corrections préparées
+
+- Normalisation des numéros de vol pour que `EK0071`, `EK71`, `EK1` et les numéros roster sans préfixe EK correspondent au même profil hôtelier.
+- Conservation du profil wildcard `*` pour les destinations où le même hôtel s'applique à tous les vols.
+- Lecture des tarifs repas à partir de l'identifiant du profil hôtelier exact, au lieu de l'ancien résolveur limité à l'aéroport.
+- Version du script front-end incrémentée dans `index.html` afin d'éviter le cache de l'ancienne logique.
+- Migration préparée pour limiter l'accès aux fonctions de résolution des tarifs et retirer l'accès API à `rls_auto_enable()`.
+- Migration préparée pour rattacher les trois tarifs MXP futurs (01/01/2027) au profil TRIBE / vol 101, au lieu de les laisser orphelins.
+
+## État des données constaté
+
+- 36 profils hôtel / vol.
+- 111 lignes de tarifs repas.
+- Aucun profil n'est dépourvu de l'un des trois types de repas (petit-déjeuner, déjeuner, dîner).
+- Trois tarifs MXP datés du 01/01/2027 n'étaient rattachés à aucun profil ; une migration de rattachement est préparée.
+- Les devises de tarifs observées sont AUD, BRL, EUR, GBP, MAD, MUR et SCR.
+- Des taux EUR/AED et MAD/AED existent ; aucun taux AUD/AED, BRL/AED, GBP/AED, MUR/AED ou SCR/AED n'a été trouvé dans la table FX au moment de l'audit.
+
+## Points bloquants avant production
+
+1. **Taux de change** : compléter l'historique FX nécessaire et mettre en place une récupération quotidienne fiable pour les sept devises. Ne pas utiliser un taux actuel pour recalculer une dépense historique.
+2. **Authentification Supabase** : activer la protection contre les mots de passe compromis dans les paramètres Auth du projet. Le contrôle Supabase signale qu'elle est désactivée.
+3. **Validation fonctionnelle** : tester la connexion Admin / Viewer, l'import CrewPulse, les rotations, les escales, la lecture des tarifs par hôtel, les dépenses, les snapshots et les droits sur un environnement de test.
+4. **Validation visuelle iPhone** : vérifier les écrans et interactions sur appareil après déploiement de prévisualisation.
+
+## Garde-fous
+
+- Les migrations présentes dans ce dossier sont préparées mais non appliquées à la base active.
+- Cette branche n'est pas la branche `Staging` publiée et ne doit pas être fusionnée avant la validation des points bloquants.
+- Ne pas considérer les tests SQL de lecture comme une validation complète du parcours applicatif.
