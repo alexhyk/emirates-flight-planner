@@ -2207,7 +2207,7 @@ function updateFinanceEstimate() {
 
 async function fetchStoredFinanceRate(currency, expenseDate) {
   if (currency === "AED") return { rate:1, date:expenseDate, source:"AED identity", provider:"AED" };
-  if (!/^[A-Z]{3}$/.test(currency) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate)) {
+  if (!/^[A-Z]{3}$/.test(currency) || !/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) {
     throw new Error("Devise ou date de dépense invalide.");
   }
   const cutoff=new Date(new Date(expenseDate+"T00:00:00Z").getTime()-7*86400000).toISOString().slice(0,10);
