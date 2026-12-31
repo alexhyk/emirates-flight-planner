@@ -11,6 +11,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 - Lecture des tarifs repas à partir de l'identifiant du profil hôtelier exact, au lieu de l'ancien résolveur limité à l'aéroport.
 - Version du script front-end incrémentée dans `index.html` afin d'éviter le cache de l'ancienne logique.
 - Migration préparée pour limiter l'accès aux fonctions de résolution des tarifs et retirer l'accès API à `rls_auto_enable()`.
+- Correction SQL préparée pour appliquer la même normalisation des numéros de vol dans le calcul serveur des indemnités repas.
 - Migration préparée pour rattacher les trois tarifs MXP futurs (01/01/2027) au profil TRIBE / vol 101, au lieu de les laisser orphelins.
 
 ## État des données constaté
