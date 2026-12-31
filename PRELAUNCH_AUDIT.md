@@ -14,6 +14,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 - Correction SQL préparée pour appliquer la même normalisation des numéros de vol dans le calcul serveur des indemnités repas.
 - Migration préparée pour rattacher les trois tarifs MXP futurs (01/01/2027) au profil TRIBE / vol 101, au lieu de les laisser orphelins.
 - Fonction Edge préparée pour collecter chaque jour les taux AED de toutes les devises de dépenses et de tarifs repas ; migration Cron préparée, protégée par un secret Vault.
+- Ajout d'un workflow GitHub Actions pour contrôler la syntaxe de `app.js` et vérifier la fonction Edge avec `deno check` à chaque push sur la branche de préparation.
 - Le formulaire de dépenses lit désormais le taux archivé correspondant à la date (ou au dernier jour disponible dans une fenêtre maximale de 7 jours) ; en l'absence de taux, l'Admin doit saisir un taux manuel. Les devises LKR, MUR et SCR ont été ajoutées au sélecteur de dépenses.
 
 ## État des données constaté
@@ -27,10 +28,11 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 
 ## Points bloquants avant production
 
-1. **Taux de change** : compléter l'historique FX nécessaire ; la récupération quotidienne est préparée mais nécessite le déploiement de la fonction Edge et la configuration du même secret `FX_CRON_SECRET` / `fx_cron_secret` dans Supabase. Ne pas utiliser un taux actuel pour recalculer une dépense historique.
+1. **Taux de change** : compléter l'historique FX nécessaire ; la récupération quotidienne est préparée mais nécessite le déploiement de la fonction Edge et la configuration du même secret `FX_CRON_SECRET` / `fx_cron_secret` dans Supabase. Le point d'accès Open Access permet le cache et l'attribution, mais interdit la redistribution des données : vérifier que l'usage privé multi-utilisateur de l'application respecte ces conditions ou choisir une offre/API adaptée avant ouverture à d'autres utilisateurs. L'endpoint Open Access ne fournit pas d'historique ; les dates anciennes sans taux archivé restent en saisie manuelle. Ne pas utiliser un taux actuel pour recalculer une dépense historique.
 2. **Authentification Supabase** : activer la protection contre les mots de passe compromis dans les paramètres Auth du projet. Le contrôle Supabase signale qu'elle est désactivée.
 3. **Validation fonctionnelle** : tester la connexion Admin / Viewer, l'import CrewPulse, les rotations, les escales, la lecture des tarifs par hôtel, les dépenses, les snapshots et les droits sur un environnement de test.
 4. **Validation visuelle iPhone** : vérifier les écrans et interactions sur appareil après déploiement de prévisualisation.
+5. **CI** : le workflow de validation vient d'être ajouté ; attendre son premier résultat vert avant de poursuivre.
 
 ## Garde-fous
 
