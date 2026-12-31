@@ -1904,8 +1904,17 @@ async function loadFlightHistory(fallback){
     }));
   if(!flightHistory.length && fallback) flightHistory=fallback.map(sectorRow);
 }
+function normalizeHotelFlightNumber(value){
+  const digits=String(value||'').trim().toUpperCase().replace(/^EK/,'').replace(/^0+(?=\\d)/,'');
+  return digits ? `EK${digits}` : '';
+}
 function hotelProfileKey(flightNumber,destination){
-  return `${String(flightNumber||'').trim().toUpperCase()}|${String(destination||'').trim().toUpperCase()}`;
+  return `${normalizeHotelFlightNumber(flightNumber)}|${String(destination||'').trim().toUpperCase()}`;
+}
+function findHotelProfile(flightNumber,destination){
+  const exact=cityHotelProfiles[hotelProfileKey(flightNumber,destination)];
+  if(exact)return exact;
+  return cityHotelProfiles[hotelProfileKey('*',destination)]||null;
 }
 function openHotelManager(){
  if(currentRole!=='admin')return;
@@ -2048,8 +2057,10 @@ async function layoverMealRateHTML(lay){
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(lay.start)).map(x=>[x.type,x.value]));
  const serviceDate=parts.year+'-'+parts.month+'-'+parts.day;
  const meals=[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']];
+ const profile=findHotelProfile(lay.flightNumber,lay.code);
+ if(!profile)return '<div class="allowance-empty">Aucun hôtel associé au vol '+escapeFinanceHTML(lay.flightNumber||'—')+' à '+escapeFinanceHTML(lay.code)+'. Vérifie le profil hôtelier avant le calcul des repas.</div>';
  const results=await Promise.all(meals.map(async ([type,label])=>{
-  const {data,error}=await sb.rpc('resolve_destination_meal_rate',{p_roster_id:ROSTER_ID,p_airport_code:lay.code,p_meal_type:type,p_service_date:serviceDate});
+  const {data,error}=await sb.rpc('resolve_destination_meal_rate',{p_roster_id:ROSTER_ID,p_hotel_profile_id:profile.id,p_meal_type:type,p_service_date:serviceDate});
   if(error)throw error;
   const row=Array.isArray(data)?data[0]:data;
   return row?{label,row}:null;
@@ -2061,7 +2072,7 @@ async function layoverMealRateHTML(lay){
 async function openLayover(lay,next){
  const flightNumber=lay.flightNumber||next?.number||'';
  const key=hotelProfileKey(flightNumber,lay.code);
- const profile=cityHotelProfiles[key]||{};
+ const profile=findHotelProfile(flightNumber,lay.code)||{};
  const v=hotelValues(profile);
  const editable=currentRole==='admin';
  const ro=editable?'':'disabled';
