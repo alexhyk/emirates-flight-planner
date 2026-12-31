@@ -2126,6 +2126,7 @@ function financePanelHTML() {
         </form>
       ` : `<div class="small">Consultation uniquement · la création et la modification des dépenses sont réservées à Admin.</div>`}
     </section>
+    ${canEdit ? delayReviewPanelHTML() : ""}
     <section class="card">
       <div class="label">HISTORIQUE DES DÉPENSES</div>
       <div id="financeExpenseList"><div class="small">Chargement des dépenses…</div></div>
@@ -2250,6 +2251,7 @@ async function handleFinanceRateFetch() {
 }
 
 function bindFinancePanel() {
+  bindDelayReviewPanel();
   const form = $("#financeExpenseForm");
   if (!form) {
     loadFinanceExpenses();
@@ -2328,6 +2330,127 @@ function bindFinancePanel() {
     }
   });
   loadFinanceExpenses();
+}
+
+
+function delayReviewPanelHTML() {
+  const options = currentLayoverRows.map(l => {
+    const sector = currentSectorRows.find(s => s.id === l.from_sector_id);
+    const label = `${l.airport_code} · ${l.flight_number} · STD ${new Date(l.departure_at).toLocaleString("fr-FR")}`;
+    return `<option value="${escapeFinanceHTML(l.id)}" data-std="${escapeFinanceHTML(l.departure_at)}">${escapeFinanceHTML(label)}</option>`;
+  }).join("");
+  return `
+    <section class="card">
+      <div class="label">ADMIN · RETARDS DE DÉPART / REPAS SUPPLÉMENTAIRES</div>
+      <form id="delayReviewForm" class="finance-form">
+        <label class="finance-label" for="delayLayover">Escale concernée</label>
+        <select id="delayLayover" class="finance-control" required>
+          <option value="">Choisir une escale</option>${options}
+        </select>
+        <div class="finance-grid">
+          <div>
+            <label class="finance-label" for="delayMeal">Repas concerné</label>
+            <select id="delayMeal" class="finance-control" required>
+              <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option>
+            </select>
+          </div>
+          <div>
+            <label class="finance-label" for="delayActual">Départ réel (heure locale)</label>
+            <input id="delayActual" class="finance-control" type="datetime-local" required>
+          </div>
+        </div>
+        <label class="finance-label"><input id="delayHotel" type="checkbox"> Équipage resté à l’hôtel ou y est retourné</label>
+        <label class="finance-label"><input id="delayAirportMeal" type="checkbox"> Repas fourni à l’aéroport</label>
+        <button id="delaySubmit" type="submit">Soumettre pour validation</button>
+        <div id="delaySubmitStatus" class="small" aria-live="polite"></div>
+      </form>
+      <div class="divider"></div>
+      <div class="label">DOSSIERS EN ATTENTE / HISTORIQUE</div>
+      <div id="delayReviewList"><div class="small">Chargement…</div></div>
+    </section>
+  `;
+}
+
+async function loadDelayReviews() {
+  const list = $("#delayReviewList");
+  if (!list || currentRole !== "admin") return;
+  const {data,error} = await sb.from("layover_departure_delay_reviews")
+    .select("id,layover_id,meal_type,scheduled_std_utc,actual_departure_utc,crew_remained_or_returned_to_hotel,meal_provided_at_airport,review_status,admin_note,resulting_allowance_id,reviewed_at")
+    .eq("roster_id",ROSTER_ID).order("created_at",{ascending:false}).limit(100);
+  if (error) { list.innerHTML = `<div class="small">Erreur : ${escapeFinanceHTML(error.message)}</div>`; return; }
+  if (!data?.length) { list.innerHTML = '<div class="empty">Aucun retard déclaré.</div>'; return; }
+  list.innerHTML = data.map(r => {
+    const lay = currentLayoverRows.find(x=>x.id===r.layover_id);
+    const status = r.review_status==="pending"?"En attente":r.review_status==="validated"?"Validé":"Refusé";
+    return `
+      <article class="finance-expense-row">
+        <div class="finance-expense-top"><strong>${escapeFinanceHTML(lay?.airport_code||"Escale") } · ${escapeFinanceHTML(r.meal_type)}</strong><span class="finance-expense-status">${status}</span></div>
+        <div class="small">STD : ${escapeFinanceHTML(new Date(r.scheduled_std_utc).toLocaleString("fr-FR"))} · Départ réel : ${escapeFinanceHTML(new Date(r.actual_departure_utc).toLocaleString("fr-FR"))}</div>
+        <div class="small">Hôtel : ${r.crew_remained_or_returned_to_hotel?"Oui":"Non"} · Repas aéroport : ${r.meal_provided_at_airport?"Oui":"Non"}</div>
+        ${r.resulting_allowance_id?`<div class="small">Indemnité créée : ${escapeFinanceHTML(r.resulting_allowance_id)}</div>`:""}
+        ${r.review_status==="pending"?`
+          <div class="finance-grid" style="margin-top:10px">
+            <button type="button" data-delay-decision="validated" data-review-id="${r.id}">Valider le repas</button>
+            <button type="button" class="secondary" data-delay-decision="rejected" data-review-id="${r.id}">Refuser</button>
+          </div>`:""}
+      </article>`;
+  }).join("");
+  list.querySelectorAll("[data-delay-decision]").forEach(button=>button.addEventListener("click",async()=>{
+    if(currentRole!=="admin")return;
+    const decision=button.dataset.delayDecision;
+    const note=prompt(decision==="validated"?"Note Admin (facultatif) :":"Motif du refus (facultatif) :")||null;
+    if(!confirm(decision==="validated"?"Confirmer la validation de ce repas supplémentaire ?":"Confirmer le refus de ce repas ?"))return;
+    button.disabled=true;
+    const {data,error}=await sb.rpc("decide_layover_departure_delay_review",{
+      p_roster_id:ROSTER_ID,p_review_id:button.dataset.reviewId,p_decision:decision,p_admin_note:note
+    });
+    if(error){alert("Décision impossible : "+error.message);button.disabled=false;return;}
+    await loadDelayReviews();
+    alert(decision==="validated"?"Repas validé. Vérifie le statut de l’indemnité dans les finances.":"Dossier refusé.");
+  }));
+}
+
+function bindDelayReviewPanel() {
+  const form=$("#delayReviewForm");
+  if(!form)return;
+  if(form.dataset.bound==="1"){loadDelayReviews();return;}
+  form.dataset.bound="1";
+  const layoverSelect=$("#delayLayover");
+  layoverSelect.addEventListener("change",()=>{
+    const row=currentLayoverRows.find(l=>l.id===layoverSelect.value);
+    const input=$("#delayActual");
+    if(row){
+      const d=new Date(row.departure_at);
+      const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
+      input.min=local.toISOString().slice(0,16);
+      if(!input.value)input.value=input.min;
+    }
+  });
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(currentRole!=="admin")return;
+    const layover=currentLayoverRows.find(l=>l.id===layoverSelect.value);
+    const actualValue=$("#delayActual").value;
+    if(!layover||!actualValue){alert("Sélectionne une escale et le départ réel.");return;}
+    const actual=new Date(actualValue);
+    const scheduled=new Date(layover.departure_at);
+    if(!Number.isFinite(actual.getTime())||actual<=scheduled){
+      alert("Le départ réel doit être postérieur au STD programmé.");return;
+    }
+    const button=$("#delaySubmit");
+    button.disabled=true;button.textContent="Enregistrement…";
+    const {error}=await sb.from("layover_departure_delay_reviews").insert({
+      roster_id:ROSTER_ID,layover_id:layover.id,meal_type:$("#delayMeal").value,
+      scheduled_std_utc:scheduled.toISOString(),actual_departure_utc:actual.toISOString(),
+      crew_remained_or_returned_to_hotel:$("#delayHotel").checked,
+      meal_provided_at_airport:$("#delayAirportMeal").checked
+    });
+    if(error){alert("Impossible d’enregistrer : "+error.message);button.disabled=false;button.textContent="Soumettre pour validation";return;}
+    form.reset();$("#delaySubmitStatus").textContent="Dossier transmis à la validation Admin.";
+    button.disabled=false;button.textContent="Soumettre pour validation";
+    await loadDelayReviews();
+  });
+  loadDelayReviews();
 }
 
 function render(flights){
