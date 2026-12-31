@@ -502,6 +502,9 @@ input[type=email],input[type=password] {
 .finance-expense-amount span{color:var(--cyan);padding:0 5px}
 @media(max-width:420px){.efp-tabs{gap:5px}.efp-tab{font-size:12px;padding:11px 4px}.finance-grid{grid-template-columns:1fr}}
 
+
+/* Allowances — unified presentation */
+.allowance-panel{margin-top:14px}.allowance-intro{color:var(--muted);font-size:13px;line-height:1.5;margin:10px 0 16px}.allowance-group{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.allowance-group h3{margin:0 0 10px;color:#e5c477;font-size:15px;letter-spacing:.04em}.allowance-list{display:grid;gap:9px}.allowance-row{background:#07182b;border:1px solid #294762;border-radius:13px;padding:12px;min-width:0}.allowance-row-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;color:#eef4fa;font-size:14px}.allowance-status{font-size:11px;color:var(--muted);border:1px solid #34516a;border-radius:20px;padding:4px 8px;white-space:nowrap}.allowance-amount{font-weight:750;color:var(--gold);font-size:17px;margin:8px 0 4px;overflow-wrap:anywhere}.allowance-empty{padding:14px;border:1px dashed #34516a;border-radius:12px;color:var(--muted);font-size:13px;line-height:1.5}.allowance-total{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:12px;border-radius:12px;background:#1a354e;color:#c4d2df}.allowance-total strong{color:var(--gold);font-size:18px}@media(max-width:520px){.allowance-row-head{flex-wrap:wrap}.allowance-amount{font-size:16px}.allowance-panel{padding:16px}}
 </style>
 </head>
 
@@ -641,7 +644,7 @@ input[type=email],input[type=password] {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=4947");
+      await loadScript("app.js?v=4948");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
