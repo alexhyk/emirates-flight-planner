@@ -1,7 +1,6 @@
-// Daily FX refresh for currencies actually present in meal tariffs.
-// Uses the free daily USD reference feed and derives currency -> AED cross rates.
-// The function is protected by a private cron secret; Supabase service-role
-// credentials remain server-side and are never returned to the caller.
+// Daily FX refresh for currencies in the A2 hotel catalogue.
+// Supabase verifies the caller JWT at the Edge gateway; database access uses
+// the server-side service-role key and never returns it to the caller.
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -18,12 +17,6 @@ function constantTimeEqual(a: string, b: string): boolean {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  const expected = Deno.env.get("FX_CRON_SECRET") ?? "";
-  const supplied = req.headers.get("x-cron-secret") ?? "";
-  if (!expected || !supplied || !constantTimeEqual(expected, supplied)) {
-    return json({ error: "Unauthorized" }, 401);
-  }
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceKey) {
@@ -37,13 +30,8 @@ Deno.serve(async (req: Request) => {
       Accept: "application/json",
     };
 
-    const [currencyResponse, a2CurrencyResponse] = await Promise.all([
-      fetch(`${supabaseUrl}/rest/v1/destination_meal_rates?select=currency&currency=not.is.null`, { headers }),
-      fetch(`${supabaseUrl}/rest/v1/a2_hotel_catalog?select=currency`, { headers }),
-    ]);
-    if (!currencyResponse.ok) throw new Error(`Meal currency list query failed: ${currencyResponse.status}`);
+    const a2CurrencyResponse = await fetch(`${supabaseUrl}/rest/v1/a2_hotel_catalog?select=currency`, { headers });
     if (!a2CurrencyResponse.ok) throw new Error(`A2 currency list query failed: ${a2CurrencyResponse.status}`);
-    const tariffRows = await currencyResponse.json();
     const a2CurrencyRows = await a2CurrencyResponse.json();
     const configuredCurrencies = [
       "EUR","USD","GBP","INR","CHF","CAD","AUD","SGD","JPY","CNY","HKD",
@@ -52,8 +40,6 @@ Deno.serve(async (req: Request) => {
     ];
     const currencies = [...new Set([
       ...configuredCurrencies,
-      ...(tariffRows as Array<{ currency?: string }>)
-        .map(row => String(row.currency ?? "").trim().toUpperCase()),
       ...(a2CurrencyRows as Array<{ currency?: string }>)
         .map(row => String(row.currency ?? "").trim().toUpperCase()),
     ].filter(code => /^[A-Z]{3}$/.test(code) && code !== "AED"))].sort();
