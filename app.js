@@ -36,6 +36,8 @@ let globeUpdateInterval = null;
 let globeFocusKey = null; let globeShowAllFlights = false;
 let flightHistory = [];
 let cityHotelProfiles = {};
+let a2HotelCatalog = [];
+let a2HotelSelections = {};
 let layoverOverrides = {};
 let currentLayoverRows = [];
 let currentRotationRows = [];
@@ -1913,6 +1915,16 @@ function normalizeHotelFlightNumber(value){
 function hotelProfileKey(flightNumber,destination){
   return `${normalizeHotelFlightNumber(flightNumber)}|${String(destination||'').trim().toUpperCase()}`;
 }
+function a2SelectionKey(flightNumber,destination){
+  return `${normalizeHotelFlightNumber(flightNumber)}|${String(destination||'').trim().toUpperCase()}`;
+}
+function a2EntriesForDestination(destination){
+  return a2HotelCatalog.filter(x=>String(x.iata_code||'').toUpperCase()===String(destination||'').toUpperCase());
+}
+function selectedA2Hotel(flightNumber,destination){
+  const selection=a2HotelSelections[a2SelectionKey(flightNumber,destination)];
+  return selection ? a2HotelCatalog.find(x=>x.id===selection.catalog_id)||null : null;
+}
 function findHotelProfile(flightNumber,destination){
   const exact=cityHotelProfiles[hotelProfileKey(flightNumber,destination)];
   if(exact)return exact;
@@ -1941,12 +1953,19 @@ function openHotelManager(){
  };
 }
 async function loadHotelData(){
-  const {data,error}=await sb.from('flight_hotel_profiles')
-    .select('id,roster_id,flight_number,destination,hotel_name,address,phone,wake_time,pickup_time,pickup_place,notes,current_version,updated_at')
-    .eq('roster_id',ROSTER_ID);
-  if(error) throw error;
+  const [profiles,catalog,selections]=await Promise.all([
+    sb.from('flight_hotel_profiles').select('id,roster_id,flight_number,destination,hotel_name,address,phone,wake_time,pickup_time,pickup_place,notes,current_version,updated_at').eq('roster_id',ROSTER_ID),
+    sb.from('a2_hotel_catalog').select('id,country,city_label,hotel_name,iata_code,currency,breakfast,lunch,dinner,effective_from').order('iata_code').order('effective_from',{ascending:false}),
+    sb.from('a2_hotel_selections').select('flight_number,destination,catalog_id').eq('roster_id',ROSTER_ID)
+  ]);
+  if(profiles.error) throw profiles.error;
+  if(catalog.error) throw catalog.error;
+  if(selections.error) throw selections.error;
   cityHotelProfiles={};
-  (data||[]).forEach(row=>{cityHotelProfiles[hotelProfileKey(row.flight_number,row.destination)]=row;});
+  (profiles.data||[]).forEach(row=>{cityHotelProfiles[hotelProfileKey(row.flight_number,row.destination)]=row;});
+  a2HotelCatalog=catalog.data||[];
+  a2HotelSelections={};
+  (selections.data||[]).forEach(row=>{a2HotelSelections[a2SelectionKey(row.flight_number,row.destination)]=row;});
   layoverOverrides={};
 }
 function hotelValues(row){return {hotel:row?.hotel_name||'',address:row?.address||'',phone:row?.phone||'',wake:row?.wake_time||'',pickup:row?.pickup_time||'',pickupPlace:row?.pickup_place||'',notes:row?.notes||''};}
