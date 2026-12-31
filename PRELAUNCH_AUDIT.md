@@ -13,6 +13,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 - Migration préparée pour limiter l'accès aux fonctions de résolution des tarifs et retirer l'accès API à `rls_auto_enable()`.
 - Correction SQL préparée pour appliquer la même normalisation des numéros de vol dans le calcul serveur des indemnités repas.
 - Migration préparée pour rattacher les trois tarifs MXP futurs (01/01/2027) au profil TRIBE / vol 101, au lieu de les laisser orphelins.
+- Fonction Edge préparée pour collecter chaque jour les taux AED de toutes les devises de dépenses et de tarifs repas ; migration Cron préparée, protégée par un secret Vault.
 
 ## État des données constaté
 
@@ -25,7 +26,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 
 ## Points bloquants avant production
 
-1. **Taux de change** : compléter l'historique FX nécessaire et mettre en place une récupération quotidienne fiable pour les sept devises. Ne pas utiliser un taux actuel pour recalculer une dépense historique.
+1. **Taux de change** : compléter l'historique FX nécessaire ; la récupération quotidienne est préparée mais nécessite le déploiement de la fonction Edge et la configuration du même secret `FX_CRON_SECRET` / `fx_cron_secret` dans Supabase. Ne pas utiliser un taux actuel pour recalculer une dépense historique.
 2. **Authentification Supabase** : activer la protection contre les mots de passe compromis dans les paramètres Auth du projet. Le contrôle Supabase signale qu'elle est désactivée.
 3. **Validation fonctionnelle** : tester la connexion Admin / Viewer, l'import CrewPulse, les rotations, les escales, la lecture des tarifs par hôtel, les dépenses, les snapshots et les droits sur un environnement de test.
 4. **Validation visuelle iPhone** : vérifier les écrans et interactions sur appareil après déploiement de prévisualisation.
