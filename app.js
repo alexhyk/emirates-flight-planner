@@ -2421,9 +2421,11 @@ function bindDelayReviewPanel() {
     const input=$("#delayActual");
     if(row){
       const d=new Date(row.departure_at);
-      const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
-      input.min=local.toISOString().slice(0,16);
-      if(!input.value)input.value=input.min;
+      const tz=airportDB[row.airport_code]?.tz;
+      const parts=tz?new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d):[];
+      const values={};parts.forEach(part=>{if(part.type!=="literal")values[part.type]=part.value;});
+      const local=parts.length?`${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`:null;
+      if(local){input.min=local;if(!input.value)input.value=local;}
     }
   });
   form.addEventListener("submit",async event=>{
@@ -2432,9 +2434,13 @@ function bindDelayReviewPanel() {
     const layover=currentLayoverRows.find(l=>l.id===layoverSelect.value);
     const actualValue=$("#delayActual").value;
     if(!layover||!actualValue){alert("Sélectionne une escale et le départ réel.");return;}
-    const actual=new Date(actualValue);
+    const [datePart,timePart]=actualValue.split("T");
+    const [year,month,day]=datePart.split("-").map(Number);
+    const [hour,minute]=timePart.split(":").map(Number);
+    const airportTZ=airportDB[layover.airport_code]?.tz;
+    const actual=airportTZ?zonedDate({year,month:month-1,day,hour,minute},airportTZ):null;
     const scheduled=new Date(layover.departure_at);
-    if(!Number.isFinite(actual.getTime())||actual<=scheduled){
+    if(!actual||!Number.isFinite(actual.getTime())||actual<=scheduled){
       alert("Le départ réel doit être postérieur au STD programmé.");return;
     }
     const button=$("#delaySubmit");
