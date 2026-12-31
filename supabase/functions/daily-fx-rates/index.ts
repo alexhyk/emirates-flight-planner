@@ -43,11 +43,16 @@ Deno.serve(async (req: Request) => {
     );
     if (!currencyResponse.ok) throw new Error(`Currency list query failed: ${currencyResponse.status}`);
     const tariffRows = await currencyResponse.json();
-    const currencies = [...new Set(
-      (tariffRows as Array<{ currency?: string }>)
-        .map(row => String(row.currency ?? "").trim().toUpperCase())
-        .filter(code => /^[A-Z]{3}$/.test(code) && code !== "AED"),
-    )].sort();
+    const configuredCurrencies = [
+      "EUR","USD","GBP","INR","CHF","CAD","AUD","SGD","JPY","CNY","HKD",
+      "THB","MYR","IDR","PHP","KRW","NZD","SAR","QAR","KWD","BHD","OMR",
+      "ZAR","TRY","EGP","MAD","TND","BRL","MXN","LKR","MUR","SCR",
+    ];
+    const currencies = [...new Set([
+      ...configuredCurrencies,
+      ...(tariffRows as Array<{ currency?: string }>)
+        .map(row => String(row.currency ?? "").trim().toUpperCase()),
+    ].filter(code => /^[A-Z]{3}$/.test(code) && code !== "AED"))].sort();
 
     if (!currencies.length) return json({ ok: true, inserted: 0, skipped: 0, reason: "No non-AED tariff currencies" });
 
