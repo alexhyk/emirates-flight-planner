@@ -32,7 +32,7 @@ Production : aucune fusion, aucun déploiement, aucune migration appliquée pend
 2. **Authentification Supabase** : activer la protection contre les mots de passe compromis dans les paramètres Auth du projet. Le contrôle Supabase signale qu'elle est désactivée.
 3. **Validation fonctionnelle** : tester la connexion Admin / Viewer, l'import CrewPulse, les rotations, les escales, la lecture des tarifs par hôtel, les dépenses, les snapshots et les droits sur un environnement de test.
 4. **Validation visuelle iPhone** : vérifier les écrans et interactions sur appareil après déploiement de prévisualisation.
-5. **CI** : le workflow de validation vient d'être ajouté ; attendre son premier résultat vert avant de poursuivre.
+5. **CI** : le workflow GitHub Actions a réussi (`node --check app.js` et `deno check` de la fonction FX) sur le dernier commit vérifié.
 
 ## Garde-fous
 
