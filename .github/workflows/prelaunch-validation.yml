@@ -1,0 +1,32 @@
+name: Prelaunch validation
+
+on:
+  push:
+    branches:
+      - prelaunch-review-20261231
+  pull_request:
+    branches:
+      - Staging
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser application syntax
+        run: node --check app.js
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check daily FX Edge Function
+        run: deno check supabase/functions/daily-fx-rates/index.ts
