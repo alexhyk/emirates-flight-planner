@@ -2117,9 +2117,9 @@ function financePanelHTML() {
       <div class="label">FINANCES · DÉPENSES DE ROTATION</div>
       ${canEdit ? `
         <form id="financeExpenseForm" class="finance-form">
-          <label class="finance-label">Rotation</label>
-          <select id="financeRotation" class="finance-control" required>
-            <option value="">Choisir une rotation</option>${rotations}
+          <label class="finance-label" for="financeLayover">Escale concernée</label>
+          <select id="financeLayover" class="finance-control" required>
+            <option value="">Choisir une escale</option>${currentLayoverRows.map(l=>`<option value="${escapeFinanceHTML(l.id)}">${escapeFinanceHTML(l.airport_code)} · ${escapeFinanceHTML(l.flight_number||"")} · ${new Date(l.arrival_at).toLocaleDateString("fr-FR")}</option>`).join("")}
           </select>
           <div class="finance-grid">
             <div>
@@ -2218,7 +2218,7 @@ async function loadFinanceExpenses() {
   list.innerHTML = '<div class="small">Chargement des dépenses…</div>';
   const {data,error} = await sb
     .from("expenses")
-    .select("id,rotation_id,expense_date,original_amount,currency,exchange_rate,amount_aed,fx_status,status,created_at")
+    .select("id,rotation_id,layover_id,expense_date,original_amount,currency,exchange_rate,amount_aed,fx_status,status,created_at")
     .eq("roster_id",ROSTER_ID)
     .order("expense_date",{ascending:false})
     .limit(50);
@@ -2231,22 +2231,18 @@ async function loadFinanceExpenses() {
     list.innerHTML = '<div class="empty">Aucune dépense enregistrée.</div>';
     return;
   }
-  const rotationLabels = new Map(currentRotationRows.map(r=>[r.id,`Rotation ${r.sequence_no ?? "—"}`]));
-  list.innerHTML = financeRows.map(e => `
-    <article class="finance-expense-row">
-      <div class="finance-expense-top">
-        <strong>${escapeFinanceHTML(e.expense_date)}</strong>
-        <span class="finance-expense-status">${e.status==="cancelled"?"Annulée":e.fx_status==="converted"?"Convertie":"Taux à vérifier"}</span>
-      </div>
-      <div>${escapeFinanceHTML(rotationLabels.get(e.rotation_id) || "Rotation")}</div>
-      <div class="finance-expense-amount">
-        ${Number(e.original_amount).toFixed(2)} ${escapeFinanceHTML(String(e.currency).trim())}
-        <span>→</span>
-        ${e.amount_aed == null ? "— AED" : `${Number(e.amount_aed).toFixed(2)} AED`}
-      </div>
-      <div class="small">${e.exchange_rate == null ? "Taux non disponible" : `Taux appliqué : ${Number(e.exchange_rate).toFixed(6)} · ${escapeFinanceHTML(e.fx_status)}`}</div>
-    </article>
-  `).join("");
+  const groups=new Map();
+  for(const expense of financeRows){if(!groups.has(expense.layover_id))groups.set(expense.layover_id,[]);groups.get(expense.layover_id).push(expense);}
+  list.innerHTML=[...groups.entries()].map(([layoverId,items])=>{
+    const lay=currentLayoverRows.find(l=>l.id===layoverId);
+    const title=lay?lay.airport_code+' · Vol '+(lay.flight_number||'—'):'Escale non renseignée';
+    const active=items.filter(e=>e.status!=='cancelled');
+    const spent=active.reduce((sum,e)=>sum+(e.amount_aed==null?0:Number(e.amount_aed)),0);
+    const allowance=currentAllowanceRows.filter(r=>r.destination===lay?.airport_code&&['breakfast','lunch','dinner'].includes(r.allowance_type)&&r.calculation_status!=='rejected'&&r.local_service_date>=new Date(lay.arrival_at).toISOString().slice(0,10)&&r.local_service_date<=new Date(lay.departure_at).toISOString().slice(0,10)).reduce((sum,r)=>sum+(r.amount_aed==null?0:Number(r.amount_aed)),0);
+    const hasAllowance=allowance>0;
+    const balance=allowance-spent;
+    return '<article class="finance-expense-row expense-layover-group"><div class="finance-expense-top"><strong>'+escapeFinanceHTML(title)+'</strong><span class="finance-expense-status">'+items.length+' dépense(s)</span></div><div class="expense-layover-summary"><span>Dépensé : <b>'+spent.toFixed(2)+' AED</b></span>'+(hasAllowance?'<span>Allowance : <b>'+allowance.toFixed(2)+' AED</b></span><strong class="'+(balance<0?'expense-over-budget':'expense-under-budget')+'">Solde : '+balance.toFixed(2)+' AED</strong>':'<span>Allowance calculée indisponible</span>')+'</div>'+items.map(e=>'<div class="expense-history-line"><div><strong>'+escapeFinanceHTML(e.expense_date)+'</strong> · '+(e.status==='cancelled'?'Annulée':'Active')+'</div><div>'+Number(e.original_amount).toFixed(2)+' '+escapeFinanceHTML(String(e.currency).trim())+' → '+(e.amount_aed==null?'— AED':Number(e.amount_aed).toFixed(2)+' AED')+'</div></div>').join('')+'</article>';
+  }).join("");
 }
 
 async function handleFinanceRateFetch() {
@@ -2296,12 +2292,15 @@ function bindFinancePanel() {
     event.preventDefault();
     const button=$("#financeSubmit");
     if (currentRole!=="admin" || !button) return;
-    const rotationId=$("#financeRotation").value;
+    const layoverId=$("#financeLayover").value;
+    const layover=currentLayoverRows.find(l=>l.id===layoverId);
+    const sourceSector=layover?currentSectorRows.find(s=>s.id===layover.from_sector_id):null;
+    const rotationId=sourceSector?.rotation_id;
     const expenseDate=$("#financeDate").value;
     const currency=$("#financeCurrency").value;
     const amount=Number($("#financeAmount").value);
-    if(!rotationId || !expenseDate || !Number.isFinite(amount) || amount<=0) {
-      alert("Vérifie la rotation, la date et le montant.");
+    if(!layoverId || !rotationId || !expenseDate || !Number.isFinite(amount) || amount<=0) {
+      alert("Sélectionne une escale et vérifie la date et le montant.");
       return;
     }
     button.disabled=true;
@@ -2330,6 +2329,7 @@ function bindFinancePanel() {
       const {data:expenseId,error} = await sb.rpc("add_rotation_expense",{
         p_roster_id:ROSTER_ID,
         p_rotation_id:rotationId,
+        p_layover_id:layoverId,
         p_expense_date:expenseDate,
         p_original_amount:amount,
         p_currency:currency,
