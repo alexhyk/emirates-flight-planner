@@ -2084,7 +2084,8 @@ async function layoverMealRateHTML(lay){
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(lay.start)).map(x=>[x.type,x.value]));
  const serviceDate=parts.year+'-'+parts.month+'-'+parts.day;
  const a2Entries=a2EntriesForDestination(lay.code).filter(x=>String(x.effective_from||'')<=serviceDate);
- const chosenA2=selectedA2Hotel(lay.flightNumber,lay.code);
+ const selectedA2=selectedA2Hotel(lay.flightNumber,lay.code);
+ const chosenA2=selectedA2&&String(selectedA2.effective_from||'')<=serviceDate?selectedA2:null;
  if(a2Entries.length>1&&!chosenA2)return '<div class="allowance-empty">Plusieurs hôtels A2 sont disponibles pour '+escapeFinanceHTML(lay.code)+'. Sélectionne l’établissement dans la section Hôtel pour afficher le bon barème.</div>';
  const a2Rate=chosenA2||a2Entries[0]||null;
  if(a2Rate){
