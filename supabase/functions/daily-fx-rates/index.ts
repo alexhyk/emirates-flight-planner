@@ -1,6 +1,6 @@
 // Daily FX refresh for currencies in the A2 hotel catalogue.
-// Supabase verifies the caller JWT at the Edge gateway; database access uses
-// the server-side service-role key and never returns it to the caller.
+// The request is authenticated against the private Vault secret via a
+// service-role-only RPC; the secret itself is never exposed to the function.
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -17,10 +17,23 @@ function constantTimeEqual(a: string, b: string): boolean {
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
+  const supplied = req.headers.get("x-cron-secret") ?? "";
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey) {
+  if (!supabaseUrl || !serviceKey || !supplied) {
     return json({ error: "Server configuration incomplete" }, 500);
+  }
+  const authResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/verify_fx_cron_secret`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ p_secret: supplied }),
+  });
+  if (!authResponse.ok || await authResponse.json() !== true) {
+    return json({ error: "Unauthorized" }, 401);
   }
 
   try {
