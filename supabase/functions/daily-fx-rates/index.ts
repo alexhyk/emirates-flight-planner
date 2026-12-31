@@ -43,8 +43,12 @@ Deno.serve(async (req: Request) => {
       Accept: "application/json",
     };
 
-    const a2CurrencyResponse = await fetch(`${supabaseUrl}/rest/v1/a2_hotel_catalog?select=currency`, { headers });
-    if (!a2CurrencyResponse.ok) throw new Error(`A2 currency list query failed: ${a2CurrencyResponse.status}`);
+    const a2CurrencyResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/fx_catalog_currencies`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!a2CurrencyResponse.ok) throw new Error(`A2 currency RPC failed: ${a2CurrencyResponse.status} ${(await a2CurrencyResponse.text()).slice(0, 250)}`);
     const a2CurrencyRows = await a2CurrencyResponse.json();
     const configuredCurrencies = [
       "EUR","USD","GBP","INR","CHF","CAD","AUD","SGD","JPY","CNY","HKD",
@@ -86,30 +90,29 @@ Deno.serve(async (req: Request) => {
       }];
     });
 
+    let inserted = 0;
     if (rows.length) {
       const insertResponse = await fetch(
-        `${supabaseUrl}/rest/v1/exchange_rates?on_conflict=base_currency,quote_currency,rate_date,provider`,
+        `${supabaseUrl}/rest/v1/rpc/fx_upsert_exchange_rates`,
         {
           method: "POST",
-          headers: {
-            ...headers,
-            "Content-Type": "application/json",
-            Prefer: "resolution=ignore-duplicates,return=minimal",
-          },
-          body: JSON.stringify(rows),
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_rows: rows }),
         },
       );
       if (!insertResponse.ok) {
         const detail = await insertResponse.text();
-        throw new Error(`FX persistence failed: ${insertResponse.status} ${detail.slice(0, 300)}`);
+        throw new Error(`FX persistence RPC failed: ${insertResponse.status} ${detail.slice(0, 300)}`);
       }
+      inserted = Number(await insertResponse.json()) || 0;
     }
+
 
     return json({
       ok: true,
       rate_date: rateDate,
       provider: "ExchangeRate-API Open Access",
-      inserted_or_already_present: rows.length,
+      inserted,
       skipped_unsupported: currencies.length - rows.length,
       currencies: rows.map(row => row.base_currency),
       attribution: "Rates By Exchange Rate API",
