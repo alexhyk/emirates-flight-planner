@@ -1907,6 +1907,28 @@ async function loadFlightHistory(fallback){
 function hotelProfileKey(flightNumber,destination){
   return `${String(flightNumber||'').trim().toUpperCase()}|${String(destination||'').trim().toUpperCase()}`;
 }
+function openHotelManager(){
+ if(currentRole!=='admin')return;
+ const rows=Object.values(cityHotelProfiles);
+ const grouped=new Map();
+ rows.forEach(r=>{const k=(r.destination||'')+'|'+(r.hotel_name||'');if(!grouped.has(k))grouped.set(k,{destination:r.destination,hotel:r.hotel_name,flights:[]});grouped.get(k).flights.push(r.flight_number);});
+ const list=[...grouped.values()].sort((a,b)=>a.destination.localeCompare(b.destination)).map(r=>'<div class="allowance-row"><strong>'+safeVal(r.destination)+' · '+safeVal(r.hotel||'Hôtel par défaut')+'</strong><div class="small">Vol(s) : '+safeVal(r.flights.join(', '))+'</div></div>').join('');
+ showSheet('<div class="label">ADMIN · RÉFÉRENTIEL HÔTELS</div><h2 style="color:var(--gold)">Ajouter un hôtel</h2><div class="small">Associe un hôtel à une destination et à un ou plusieurs numéros de vol. Sépare les numéros par une virgule. Un profil distinct sera conservé pour chaque association.</div><div class="edit-field"><label>Destination (code IATA)</label><input id="hmDestination" maxlength="3" placeholder="BRU"></div><div class="edit-field"><label>Nom de l’hôtel</label><input id="hmHotel" placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Numéro(s) de vol</label><input id="hmFlights" placeholder="EK181, EK183"></div><div class="edit-field"><label>Adresse</label><input id="hmAddress" placeholder="Adresse de l’hôtel"></div><div class="edit-field"><label>Téléphone</label><input id="hmPhone" placeholder="Téléphone"></div><div class="edit-field"><label>Notes</label><textarea id="hmNotes" placeholder="Informations complémentaires"></textarea></div><button id="hmSave" type="button">Enregistrer l’hôtel et ses associations</button><div class="allowance-group"><h3>Profils déjà enregistrés</h3>'+(list||'<div class="allowance-empty">Aucun profil hôtel enregistré.</div>')+'</div>');
+ document.getElementById('hmSave').onclick=async()=>{
+  const destination=document.getElementById('hmDestination').value.trim().toUpperCase();
+  const hotel=document.getElementById('hmHotel').value.trim();
+  const flights=[...new Set(document.getElementById('hmFlights').value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean))];
+  if(!/^[A-Z]{3}$/.test(destination)){alert('Saisis un code IATA de trois lettres.');return;}
+  if(!hotel){alert('Le nom de l’hôtel est obligatoire.');return;}
+  if(!flights.length||flights.some(x=>!/^EK\d{1,4}$/.test(x))){alert('Saisis au moins un numéro de vol EK valide, séparés par des virgules.');return;}
+  const button=document.getElementById('hmSave');button.disabled=true;button.textContent='Enregistrement…';
+  for(const flight of flights){
+   const {error}=await sb.rpc('save_flight_hotel_profile',{p_roster_id:ROSTER_ID,p_flight_number:flight,p_destination:destination,p_hotel_name:hotel,p_address:document.getElementById('hmAddress').value,p_phone:document.getElementById('hmPhone').value,p_wake_time:null,p_pickup_time:null,p_pickup_place:'',p_notes:document.getElementById('hmNotes').value,p_change_reason:'manual_hotel_registration'});
+   if(error){button.disabled=false;button.textContent='Réessayer';alert('Erreur pour '+flight+' : '+error.message);return;}
+  }
+  await loadHotelData();button.textContent='Enregistré ✓';setTimeout(()=>openHotelManager(),250);
+ };
+}
 async function loadHotelData(){
   const {data,error}=await sb.from('flight_hotel_profiles')
     .select('id,roster_id,flight_number,destination,hotel_name,address,phone,wake_time,pickup_time,pickup_place,notes,current_version,updated_at')
