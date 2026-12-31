@@ -2205,20 +2205,26 @@ function updateFinanceEstimate() {
     : "Montant en AED : —";
 }
 
-async function fetchFrankfurterRate(currency, expenseDate) {
-  if (currency === "AED") return { rate:1, date:expenseDate, source:"AED identity" };
-  const end = new Date(`${expenseDate}T00:00:00Z`);
-  if (!Number.isFinite(end.getTime())) throw new Error("Date de dépense invalide.");
-  const start = new Date(end.getTime() - 7 * 86400000).toISOString().slice(0,10);
-  const url = `https://api.frankfurter.dev/v2/rates?from=${encodeURIComponent(start)}&to=${encodeURIComponent(expenseDate)}&base=${encodeURIComponent(currency)}&quotes=AED`;
-  const response = await fetch(url, { headers:{ "Accept":"application/json" } });
-  if (!response.ok) throw new Error(`Frankfurter indisponible (${response.status}).`);
-  const rows = await response.json();
-  const match = (Array.isArray(rows) ? rows : [])
-    .filter(r => r.base === currency && r.quote === "AED" && Number(r.rate) > 0 && r.date <= expenseDate)
-    .sort((a,b) => b.date.localeCompare(a.date))[0];
-  if (!match) throw new Error("Aucun taux publié trouvé dans les 7 jours précédant cette dépense.");
-  return { rate:Number(match.rate), date:match.date, source:url };
+async function fetchStoredFinanceRate(currency, expenseDate) {
+  if (currency === "AED") return { rate:1, date:expenseDate, source:"AED identity", provider:"AED" };
+  if (!/^[A-Z]{3}$/.test(currency) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(expenseDate)) {
+    throw new Error("Devise ou date de dépense invalide.");
+  }
+  const cutoff=new Date(new Date(expenseDate+"T00:00:00Z").getTime()-7*86400000).toISOString().slice(0,10);
+  const {data,error}=await sb.from("exchange_rates")
+    .select("id,rate,rate_date,provider,source_reference")
+    .eq("base_currency",currency)
+    .eq("quote_currency","AED")
+    .lte("rate_date",expenseDate)
+    .gte("rate_date",cutoff)
+    .order("rate_date",{ascending:false})
+    .limit(1)
+    .maybeSingle();
+  if(error)throw error;
+  if(!data || !(Number(data.rate)>0)) {
+    throw new Error("Aucun taux archivé pour cette devise à la date de dépense (ou dans les 7 jours précédents). Saisis le taux manuellement.");
+  }
+  return {rate:Number(data.rate),date:data.rate_date,source:data.source_reference||data.provider,provider:data.provider};
 }
 
 async function persistFinanceRate(currency, rateInfo, provider) {
@@ -2295,10 +2301,10 @@ async function handleFinanceRateFetch() {
   }
   status.textContent = "Recherche du taux…";
   try {
-    const found = await fetchFrankfurterRate(currency,date);
+    const found = await fetchStoredFinanceRate(currency,date);
     financeRateCache = { currency, expenseDate:date, rate:found.rate, rateDate:found.date, source:found.source };
     rateInput.value = String(found.rate);
-    status.textContent = `Frankfurter · cours du ${found.date}`;
+    status.textContent = `${found.provider} · cours du ${found.date}`;
   } catch (err) {
     financeRateCache = null;
     status.textContent = `${err.message} Tu peux saisir le taux manuellement.`;
@@ -2342,7 +2348,7 @@ function bindFinancePanel() {
     button.textContent="Enregistrement…";
     try {
       let rateInfo;
-      let provider="Frankfurter";
+      let provider="Daily FX archive";
       if(currency==="AED") {
         rateInfo={rate:1,date:expenseDate,source:"AED identity"};
       } else if(financeRateCache && financeRateCache.currency===currency &&
@@ -2351,8 +2357,9 @@ function bindFinancePanel() {
         rateInfo={rate:financeRateCache.rate,date:financeRateCache.rateDate,source:financeRateCache.source};
       } else {
         try {
-          const found=await fetchFrankfurterRate(currency,expenseDate);
+          const found=await fetchStoredFinanceRate(currency,expenseDate);
           rateInfo={rate:found.rate,date:found.date,source:found.source};
+          provider=found.provider||provider;
         } catch(apiError) {
           const manual=Number($("#financeRate").value);
           if(!Number.isFinite(manual) || manual<=0) throw new Error(`${apiError.message} Saisis un taux manuel pour continuer.`);
