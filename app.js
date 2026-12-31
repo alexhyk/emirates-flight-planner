@@ -2034,7 +2034,7 @@ async function layoverMealRateHTML(lay){
  }));
  const valid=results.filter(Boolean);
  if(!valid.length)return '<div class="allowance-empty">Aucun tarif repas configuré pour cette destination à la date de service.</div>';
- return '<div class="allowance-intro">Barème repas configuré · '+serviceDate+' · conversion indicative selon le taux enregistré pour la date de service. Ce barème ne signifie pas que chaque repas est automatiquement dû.</div><div class="allowance-rate-list">'+valid.map(({label,row})=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span>'+Number(row.local_amount).toFixed(2)+' '+escapeFinanceHTML(String(row.local_currency).trim())+'</span><b>'+(row.amount_aed==null?'Taux AED indisponible':Number(row.amount_aed).toFixed(2)+' AED')+'</b></div>').join('')+'</div>';
+ return '<div class="allowance-intro">Barème repas configuré · '+serviceDate+'</div><div class="allowance-rate-list">'+valid.map(({label,row})=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span class="allowance-local-amount">'+Number(row.local_amount).toFixed(2)+' '+escapeFinanceHTML(String(row.local_currency).trim())+'</span><b class="allowance-aed-amount">'+(row.amount_aed==null?'Taux AED indisponible':Number(row.amount_aed).toFixed(2)+' AED')+'</b></div>').join('')+'</div>';
 }
 async function openLayover(lay,next){
  const flightNumber=lay.flightNumber||next?.number||'';
