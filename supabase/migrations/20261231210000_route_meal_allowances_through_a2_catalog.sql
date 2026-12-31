@@ -131,7 +131,7 @@ BEGIN
 
   -- Safe fallback for unresolved A2 matches; preserve the existing legacy resolver.
   RETURN QUERY
-  SELECT mr.id, mr.amount_local, mr.currency, fx.id,
+  SELECT mr.id, mr.amount_local, mr.currency::text, fx.id,
          CASE WHEN mr.currency = 'AED' THEN 1::numeric ELSE fx.rate END,
          CASE WHEN mr.currency = 'AED' THEN mr.amount_local
               WHEN fx.rate IS NOT NULL THEN round(mr.amount_local * fx.rate, 2)
