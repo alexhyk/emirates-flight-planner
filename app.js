@@ -1923,7 +1923,13 @@ function a2EntriesForDestination(destination){
 }
 function selectedA2Hotel(flightNumber,destination){
   const selection=a2HotelSelections[a2SelectionKey(flightNumber,destination)];
-  return selection ? a2HotelCatalog.find(x=>x.id===selection.catalog_id)||null : null;
+  if(selection)return a2HotelCatalog.find(x=>x.id===selection.catalog_id)||null;
+  const profile=findHotelProfile(flightNumber,destination);
+  if(!profile||!profile.hotel_name)return null;
+  const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+  const target=norm(profile.hotel_name);
+  const candidates=a2EntriesForDestination(destination);
+  return candidates.find(x=>[x.hotel_name,x.city_label].some(v=>{const n=norm(v);return n&&(n.includes(target)||target.includes(n));}))||null;
 }
 function findHotelProfile(flightNumber,destination){
   const exact=cityHotelProfiles[hotelProfileKey(flightNumber,destination)];
@@ -2082,8 +2088,16 @@ async function layoverMealRateHTML(lay){
  if(a2Entries.length>1&&!chosenA2)return '<div class="allowance-empty">Plusieurs hôtels A2 sont disponibles pour '+escapeFinanceHTML(lay.code)+'. Sélectionne l’établissement dans la section Hôtel pour afficher le bon barème.</div>';
  const a2Rate=chosenA2||a2Entries[0]||null;
  if(a2Rate){
+   const currency=String(a2Rate.currency||'').trim().toUpperCase();
+   let fx=null;
+   if(currency==='AED')fx=1;
+   else{
+     const {data:fxRows,error:fxError}=await sb.from('exchange_rates').select('rate,rate_date,provider').eq('base_currency',currency).eq('quote_currency','AED').lte('rate_date',serviceDate).order('rate_date',{ascending:false}).limit(1);
+     if(fxError)throw fxError;
+     if(fxRows&&fxRows.length)fx=Number(fxRows[0].rate);
+   }
    const rateRows=[['Breakfast',a2Rate.breakfast],['Lunch',a2Rate.lunch],['Dinner',a2Rate.dinner]];
-   return '<div class="allowance-intro">Barème A2 · '+escapeFinanceHTML(a2Rate.hotel_name||a2Rate.city_label)+' · effectif depuis '+escapeFinanceHTML(a2Rate.effective_from)+'</div><div class="allowance-rate-list">'+rateRows.map(([label,amount])=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span>'+Number(amount).toLocaleString('en-US')+' '+escapeFinanceHTML(String(a2Rate.currency).trim())+'</span></div>').join('')+'</div><div class="small">Tarifs de référence A2 en devise locale. La conversion AED et les écritures d’indemnités existantes restent gérées par le référentiel financier actuel.</div>';
+   return '<div class="allowance-intro">Barème A2 · '+escapeFinanceHTML(a2Rate.hotel_name||a2Rate.city_label)+' · vol '+escapeFinanceHTML(lay.flightNumber||'—')+' · '+escapeFinanceHTML(lay.code)+' · effectif depuis '+escapeFinanceHTML(a2Rate.effective_from)+'</div><div class="allowance-rate-list">'+rateRows.map(([label,amount])=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span>'+Number(amount).toLocaleString('en-US')+' '+escapeFinanceHTML(currency)+(fx!==null?' · '+(Number(amount)*fx).toFixed(2)+' AED':' · conversion indisponible')+'</span></div>').join('')+'</div><div class="small">'+(fx!==null?'Taux '+currency+'/AED utilisé : '+fx+' · dernière date disponible au '+escapeFinanceHTML(serviceDate)+'.':'Aucun taux '+currency+'/AED enregistré à la date de service. Le tarif local reste affiché.')+'</div>';
  }
  const meals=[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']];
  const profile=findHotelProfile(lay.flightNumber,lay.code);
