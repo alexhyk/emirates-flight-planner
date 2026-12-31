@@ -2114,7 +2114,7 @@ function rotationCardHTML(g,i){const route=rotationRoute(g);const first=g.flight
 const FINANCE_CURRENCIES = [
   "AED","EUR","USD","GBP","INR","CHF","CAD","AUD","SGD","JPY",
   "CNY","HKD","THB","MYR","IDR","PHP","KRW","NZD","SAR","QAR",
-  "KWD","BHD","OMR","ZAR","TRY","EGP","MAD","TND","BRL","MXN"
+  "KWD","BHD","OMR","ZAR","TRY","EGP","MAD","TND","BRL","MXN","LKR","MUR","SCR"
 ];
 
 let financeRows = [];
