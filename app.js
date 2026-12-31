@@ -2868,6 +2868,8 @@ async function handleSession(session) {
 // CLEAR ROSTER - ADMIN ONLY
 // =====================================================
 
+$('#manageHotels').addEventListener('click',openHotelManager);
+
 $('#clear').addEventListener('click',async()=>{
   if(currentRole!=='admin')return;
   if(!confirm('Réinitialiser uniquement l’affichage local ? Les données Supabase ne seront pas supprimées.'))return;
