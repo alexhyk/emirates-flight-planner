@@ -2747,25 +2747,28 @@ function bindDelayReviewPanel() {
 }
 
 
-let calendarMonthCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1),calendarSelectedDate=new Date(),calendarViewMode="month",calendarFlightData=[];
-function calendarKey(d){d=new Date(d);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
+let calendarMonthCursor=new Date(new Date().getFullYear(),new Date().getMonth(),1),calendarSelectedDate=new Date(),calendarViewMode="month",calendarFlightData=[],calendarActivityData=[];
+function calendarKey(d){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dubai",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(d)).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
+function activityStyle(type){return ({day_off:"off",off:"off",leave:"leave",vacation:"leave",annual_leave:"leave",reserve:"reserve",standby:"reserve",to_be_advised:"tba",sim:"sim",simulator:"sim",training:"sim",sick:"leave"})[String(type||"").toLowerCase()]||"other";}
+function activityLabel(a){return ({day_off:"OFF",off:"OFF",leave:"VACANCES",vacation:"VACANCES",annual_leave:"VACANCES",reserve:"RESERVE",standby:"STANDBY",to_be_advised:"TO BE ADVISED",sim:"SIM",simulator:"SIM",training:"FORMATION",sick:"ABSENCE"})[String(a.type||"").toLowerCase()]||a.title||"ACTIVITÉ";}
+function calendarActivitiesForDay(key){return calendarActivityData.filter(a=>a.dayKeys?.includes(key));}
 function calendarHTML(){
- const y=calendarMonthCursor.getFullYear(),m=calendarMonthCursor.getMonth(),key=calendarKey(calendarSelectedDate),map=new Map();
- calendarFlightData.forEach(f=>{let k=calendarKey(f.start);if(!map.has(k))map.set(k,[]);map.get(k).push(f)});
+ const y=calendarMonthCursor.getFullYear(),m=calendarMonthCursor.getMonth(),key=calendarKey(calendarSelectedDate),flightMap=new Map();
+ calendarFlightData.forEach(f=>{const k=calendarKey(f.start);if(!flightMap.has(k))flightMap.set(k,[]);flightMap.get(k).push(f)});
  let body="";
  if(calendarViewMode==="month"){
   const off=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();
   body='<div class="calendar-grid">'+["L","M","M","J","V","S","D"].map(x=>'<div class="calendar-weekday">'+x+'</div>').join("");
   for(let i=0;i<off;i++)body+='<div class="calendar-day is-empty"></div>';
-  for(let d=1;d<=days;d++){let k=calendarKey(new Date(y,m,d)),fs=map.get(k)||[];body+='<button type="button" class="calendar-day '+(fs.length?"flight-day ":"")+(k===key?"is-selected":"")+'" data-cal-day="'+k+'">'+d+(fs.length?'<span class="day-dot">'+fs.map(f=>escapeFinanceHTML(f.number.replace(/^EK/,""))).join("·")+'</span>':"")+'</button>'}
+  for(let d=1;d<=days;d++){const k=calendarKey(new Date(Date.UTC(y,m,d,8))),fs=flightMap.get(k)||[],acts=calendarActivitiesForDay(k),style=acts.length?activityStyle(acts[0].type):"";body+='<button type="button" class="calendar-day '+(fs.length?"flight-day ":"")+(style?"activity-"+style+" ":"")+(k===key?"is-selected":"")+'" data-cal-day="'+k+'"><span class="calendar-day-number">'+d+'</span>'+(fs.length?'<span class="calendar-day-flight">'+fs.map(f=>escapeFinanceHTML(f.number.replace(/^EK/,""))).join(" · ")+'</span>':"")+(acts.length?'<span class="calendar-day-activity">'+escapeFinanceHTML(activityLabel(acts[0]))+(acts.length>1?" +"+(acts.length-1):"")+'</span>':"")+'</button>'}
   body+='</div>';
  }else{
   body='<div class="calendar-annual">';
-  for(let mo=0;mo<12;mo++){let off=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate();body+='<div class="calendar-mini-month"><strong>'+new Intl.DateTimeFormat("fr-FR",{month:"short"}).format(new Date(y,mo,1))+'</strong><div class="calendar-mini-days">';for(let i=0;i<off;i++)body+='<span></span>';for(let d=1;d<=days;d++)body+='<span class="'+(map.has(calendarKey(new Date(y,mo,d)))?"mini-flight":"")+'">'+d+'</span>';body+='</div></div>'}
+  for(let mo=0;mo<12;mo++){const off=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate();body+='<div class="calendar-mini-month"><strong>'+new Intl.DateTimeFormat("fr-FR",{month:"short"}).format(new Date(y,mo,1))+'</strong><div class="calendar-mini-days">';for(let i=0;i<off;i++)body+='<span></span>';for(let d=1;d<=days;d++){const k=calendarKey(new Date(Date.UTC(y,mo,d,8))),acts=calendarActivitiesForDay(k);body+='<span class="'+(flightMap.has(k)?"mini-flight ":"")+(acts.length?"mini-"+activityStyle(acts[0].type):"")+'">'+d+'</span>'}body+='</div></div>'}
   body+='</div>';
  }
- const fs=map.get(key)||[],details=fs.length?fs.map(f=>'<p><b style="color:var(--gold)">'+escapeFinanceHTML(f.number)+'</b> · '+escapeFinanceHTML(f.origin)+' → '+escapeFinanceHTML(f.destination)+'<br><span class="small">'+airportTime(f.start,f.origin,{hour:"2-digit",minute:"2-digit",hour12:false})+' – '+airportTime(f.end,f.destination,{hour:"2-digit",minute:"2-digit",hour12:false})+'</span></p>').join(""):'<div class="small">Aucun secteur reconnu. Les jours sans vol ne sont pas automatiquement classés OFF, REST ou RESERVE.</div>';
- return '<section class="card"><div class="label">CALENDRIER · '+y+'</div><div class="calendar-toolbar"><button class="secondary" data-cal-prev>‹</button><b>'+ (calendarViewMode==="month"?new Intl.DateTimeFormat("fr-FR",{month:"long",year:"numeric"}).format(new Date(y,m,1)):y) +'</b><button class="secondary" data-cal-next>›</button></div><div class="actions"><button data-cal-mode="month" class="'+(calendarViewMode==="month"?"":"secondary")+'">Mois</button><button data-cal-mode="year" class="'+(calendarViewMode==="year"?"":"secondary")+'">Année</button><button class="secondary" data-cal-today>Aujourd’hui</button></div>'+body+'<div class="calendar-detail"><b>'+new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(calendarSelectedDate)+'</b>'+details+'</div><div class="small" style="margin-top:10px">Fuseau de référence : Dubai · Les secteurs sont issus des vols reconnus.</div></section>';
+ const fs=flightMap.get(key)||[],acts=calendarActivitiesForDay(key),flightDetails=fs.map(f=>'<article class="calendar-event-row calendar-event-flight"><span class="calendar-event-icon">✈</span><div><b>'+escapeFinanceHTML(f.number)+'</b><div class="small">'+escapeFinanceHTML(f.origin)+' → '+escapeFinanceHTML(f.destination)+' · '+airportTime(f.start,f.origin,{hour:"2-digit",minute:"2-digit",hour12:false})+' – '+airportTime(f.end,f.destination,{hour:"2-digit",minute:"2-digit",hour12:false})+'</div></div></article>').join(""),activityDetails=acts.map(a=>'<article class="calendar-event-row calendar-event-'+activityStyle(a.type)+'"><span class="calendar-event-icon">•</span><div><b>'+escapeFinanceHTML(activityLabel(a))+'</b><div class="small">'+escapeFinanceHTML(a.title)+(a.location?" · "+escapeFinanceHTML(a.location):"")+'</div></div></article>').join(""),details=flightDetails+activityDetails||'<div class="small">Aucune activité importée pour cette journée.</div>';
+ return '<section class="card calendar-card"><div class="calendar-toolbar"><div><div class="label">MON ROSTER</div><b>'+ (calendarViewMode==="month"?new Intl.DateTimeFormat("fr-FR",{month:"long",year:"numeric"}).format(new Date(y,m,1)):y) +'</b></div><div class="calendar-toolbar-actions"><button class="secondary calendar-arrow" data-cal-prev aria-label="Mois précédent">‹</button><button class="secondary calendar-arrow" data-cal-next aria-label="Mois suivant">›</button></div></div><div class="calendar-view-switch"><button data-cal-mode="month" class="'+(calendarViewMode==="month"?"is-active":"")+'">Mois</button><button data-cal-mode="year" class="'+(calendarViewMode==="year"?"is-active":"")+'">Année</button><button data-cal-today class="calendar-today">Aujourd’hui</button></div>'+body+'<div class="calendar-legend"><span><i class="legend-flight"></i>Vol</span><span><i class="legend-off"></i>OFF</span><span><i class="legend-reserve"></i>Standby</span><span><i class="legend-leave"></i>Congés</span><span><i class="legend-sim"></i>SIM</span></div><div class="calendar-detail"><div class="calendar-detail-heading">'+new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Dubai"}).format(calendarSelectedDate)+'</div>'+details+'</div><div class="small calendar-footnote">Activités importées depuis le calendrier Emirates · Fuseau de référence : Dubai.</div></section>';
 }
 function bindCalendar(){
  const host=$("#flightCalendar");if(!host)return;host.innerHTML=calendarHTML();
@@ -2773,8 +2776,9 @@ function bindCalendar(){
  host.querySelector("[data-cal-next]")?.addEventListener("click",()=>{calendarMonthCursor=new Date(calendarMonthCursor.getFullYear(),calendarMonthCursor.getMonth()+(calendarViewMode==="month"?1:12),1);bindCalendar()});
  host.querySelector("[data-cal-today]")?.addEventListener("click",()=>{calendarSelectedDate=new Date();calendarMonthCursor=new Date(calendarSelectedDate.getFullYear(),calendarSelectedDate.getMonth(),1);bindCalendar()});
  host.querySelectorAll("[data-cal-mode]").forEach(b=>b.addEventListener("click",()=>{calendarViewMode=b.dataset.calMode;bindCalendar()}));
- host.querySelectorAll("[data-cal-day]").forEach(b=>b.addEventListener("click",()=>{let [y,m,d]=b.dataset.calDay.split("-").map(Number);calendarSelectedDate=new Date(y,m-1,d);bindCalendar()}));
+ host.querySelectorAll("[data-cal-day]").forEach(b=>b.addEventListener("click",()=>{const [y,m,d]=b.dataset.calDay.split("-").map(Number);calendarSelectedDate=new Date(Date.UTC(y,m-1,d,8));bindCalendar()}));
 }
+
 function selectAppTab(tab){
  const openSheet=document.getElementById("efpSheet");
  if(openSheet){
@@ -3049,6 +3053,7 @@ async function loadSharedRoster(){
   $('#status').textContent='Chargement des rotations et secteurs V4.9…';
   try{
     const flights=await fetchV49Roster();
+    calendarActivityData=await fetchRosterActivities();
     const allowanceResult=await sb.from('allowances').select('id,rotation_id,sector_id,allowance_type,destination,local_service_date,period_start_utc,period_end_utc,duration_minutes,rate_aed,amount_aed,calculation_status,calculation_data,original_amount,original_currency,exchange_rate_id,created_at').eq('roster_id',ROSTER_ID).order('local_service_date',{ascending:false});
     if(allowanceResult.error)throw allowanceResult.error;
     currentAllowanceRows=allowanceResult.data||[];
