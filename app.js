@@ -1977,9 +1977,11 @@ async function loadHotelData(){
 function hotelValues(row){return {hotel:row?.hotel_name||'',address:row?.address||'',phone:row?.phone||'',wake:row?.wake_time||'',pickup:row?.pickup_time||'',pickupPlace:row?.pickup_place||'',notes:row?.notes||''};}
 function timeSelectHTML(id,value,readonly){
  const current=String(value||'').trim();
- const options=['<option value="">— Sélectionner —</option>'];
- if(current&&!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(current))options.push('<option value="'+safeVal(current)+'" selected>'+safeVal(current)+' · valeur existante</option>');
- for(let hour=0;hour<24;hour++)for(let minute=0;minute<60;minute+=5){const time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');options.push('<option value="'+time+'"'+(time===current?' selected':'')+'>'+time+'</option>');}
+ const valid=/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(current);
+ const selected=valid?current:'12:00';
+ const options=[];
+ if(current&&!valid)options.push('<option value="'+safeVal(current)+'" selected>'+safeVal(current)+' · valeur existante</option>');
+ for(let hour=0;hour<24;hour++)for(let minute=0;minute<60;minute+=5){const time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');options.push('<option value="'+time+'"'+(time===selected?' selected':'')+'>'+time+'</option>');}
  return '<select id="'+id+'" '+(readonly?'disabled':'')+'>'+options.join('')+'</select>';
 }
 function safeVal(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
