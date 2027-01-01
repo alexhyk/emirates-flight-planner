@@ -2450,6 +2450,7 @@ async function handleFinanceRateFetch() {
     status.textContent = `${err.message} Tu peux saisir le taux manuellement.`;
   }
   updateFinanceEstimate();
+  updateFinanceBalancePreview();
 }
 
 function bindFinancePanel() {
