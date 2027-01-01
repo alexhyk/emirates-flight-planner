@@ -2455,8 +2455,30 @@ async function loadFinanceExpenses() {
     const allowance=currentAllowanceRows.filter(r=>r.destination===lay?.airport_code&&['breakfast','lunch','dinner'].includes(r.allowance_type)&&r.calculation_status!=='rejected'&&r.local_service_date>=new Date(lay.arrival_at).toISOString().slice(0,10)&&r.local_service_date<=new Date(lay.departure_at).toISOString().slice(0,10)).reduce((sum,r)=>sum+(r.amount_aed==null?0:Number(r.amount_aed)),0);
     const hasAllowance=allowance>0;
     const balance=allowance-spent;
-    return '<article class="finance-expense-row expense-layover-group"><div class="finance-expense-top"><strong>'+escapeFinanceHTML(title)+'</strong><span class="finance-expense-status">'+items.length+' dépense(s)</span></div><div class="expense-layover-summary"><span>Dépensé : <b>'+spent.toFixed(2)+' AED</b></span>'+(hasAllowance?'<span>Allowance : <b>'+allowance.toFixed(2)+' AED</b></span><strong class="'+(balance<0?'expense-over-budget':'expense-under-budget')+'">Solde : '+balance.toFixed(2)+' AED</strong>':'<span>Allowance calculée indisponible</span>')+'</div>'+items.map(e=>'<div class="expense-history-line"><div><strong>'+escapeFinanceHTML(e.expense_date)+'</strong> · '+(e.status==='cancelled'?'Annulée':'Active')+'</div><div>'+Number(e.original_amount).toFixed(2)+' '+escapeFinanceHTML(String(e.currency).trim())+' → '+(e.amount_aed==null?'— AED':Number(e.amount_aed).toFixed(2)+' AED')+'</div></div>').join('')+'</article>';
+    return '<article class="finance-expense-row expense-layover-group"><div class="finance-expense-top"><strong>'+escapeFinanceHTML(title)+'</strong><span class="finance-expense-status">'+items.length+' dépense(s)</span></div><div class="expense-layover-summary"><span>Dépensé : <b>'+spent.toFixed(2)+' AED</b></span>'+(hasAllowance?'<span>Allowance : <b>'+allowance.toFixed(2)+' AED</b></span><strong class="'+(balance<0?'expense-over-budget':'expense-under-budget')+'">Solde : '+balance.toFixed(2)+' AED</strong>':'<span>Allowance calculée indisponible</span>')+'</div>'+items.map(e=>'<div class="expense-history-line"><div><strong>'+escapeFinanceHTML(e.expense_date)+'</strong> · '+(e.status==='cancelled'?'Annulée':'Active')+'<div class="expense-history-amount">'+Number(e.original_amount).toFixed(2)+' '+escapeFinanceHTML(String(e.currency).trim())+' → '+(e.amount_aed==null?'— AED':Number(e.amount_aed).toFixed(2)+' AED')+'</div></div>'+(e.status==='cancelled'?'<span class="expense-cancelled-label">Dépense annulée</span>':'<button type="button" class="expense-cancel-button" data-cancel-expense="'+escapeFinanceHTML(e.id)+'">Annuler</button>')+'</div>').join('')+'</article>';
   }).join("");
+  list.querySelectorAll("[data-cancel-expense]").forEach(button=>button.addEventListener("click",async()=>{
+    if(currentRole!=="admin")return;
+    const expense=financeRows.find(e=>e.id===button.dataset.cancelExpense);
+    if(!expense||expense.status!=="active")return;
+    if(!confirm("Annuler cette dépense ? Elle restera dans l’historique avec son statut « Annulée » et sera exclue du solde."))return;
+    button.disabled=true;button.textContent="Annulation…";
+    try{
+      const {data,error}=await sb.rpc("cancel_rotation_expense",{p_roster_id:ROSTER_ID,p_expense_id:expense.id});
+      if(error)throw error;
+      if(data!==true)throw new Error("La dépense n’a pas été modifiée. Actualise l’historique et réessaie.");
+      await loadFinanceExpenses();
+      updateFinanceBalancePreview();
+      const selectedLayover=currentLayoverRows.find(l=>l.id===$("#financeLayover")?.value);
+      if(selectedLayover){
+        const rates=$("#layoverMealRates");
+        if(rates)rates.outerHTML=await layoverMealRateHTML(selectedLayover);
+      }
+    }catch(error){
+      alert("Impossible d’annuler la dépense : "+error.message);
+      button.disabled=false;button.textContent="Annuler";
+    }
+  }));
 }
 
 async function handleFinanceRateFetch() {
