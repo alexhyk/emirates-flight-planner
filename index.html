@@ -921,6 +921,121 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
   .schedule-time{font-size:24px}
 }
 
+
+/* V4.12 — Rotation cards: base navy, destinations Emirates red */
+.rotation-card{
+  overflow:hidden!important;
+  background:#fff!important;
+  border:1px solid #e1e6eb!important;
+  border-radius:24px!important;
+  box-shadow:0 9px 24px rgba(25,54,83,.09)!important;
+  color:#193653!important;
+}
+.rotation-card .rotation-photo{
+  display:block!important;
+  width:100%!important;
+  height:clamp(150px,42vw,230px)!important;
+  object-fit:cover!important;
+  border-radius:0!important;
+}
+.rotation-card .rotation-card-body{
+  padding:15px 16px 17px!important;
+  background:#fff!important;
+  color:#193653!important;
+}
+.rotation-card .flight-card-top{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:10px!important;
+  margin-bottom:12px!important;
+}
+.rotation-card .rotation-city-title{
+  color:#193653!important;
+  font-size:clamp(18px,4.7vw,22px)!important;
+  font-weight:850!important;
+}
+.rotation-card .pill{
+  flex:0 0 auto;
+  background:#fff3d8!important;
+  border:1px solid #efd9a8!important;
+  color:#8b6116!important;
+  font-weight:800!important;
+}
+.rotation-date-duration{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px 13px;
+  margin:2px 0 14px;
+  color:#526b84;
+  font-size:clamp(13px,3.7vw,16px);
+  font-weight:750;
+}
+.rotation-date,.rotation-duration{display:inline-flex;align-items:center;gap:7px}
+.rotation-date{color:#193653}
+.rotation-date span,.rotation-duration span{font-size:19px;color:#193653}
+.rotation-route-line{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:7px 6px;
+  margin:0 0 13px;
+  padding-left:10px;
+  border-left:5px solid #d8aa3f;
+  min-height:46px;
+}
+.rotation-airport-code{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:39px;
+  padding:5px 12px;
+  border-radius:13px;
+  color:#fff!important;
+  font-size:clamp(18px,5.2vw,24px);
+  font-weight:900;
+  letter-spacing:-.02em;
+  line-height:1;
+  box-shadow:0 2px 5px rgba(20,35,55,.09);
+}
+.rotation-airport-code.is-base{background:#193653!important}
+.rotation-airport-code.is-destination{background:#d71920!important}
+.rotation-route-arrow{
+  color:#287fba!important;
+  font-size:clamp(21px,5.5vw,27px);
+  font-weight:900;
+  line-height:1;
+}
+.rotation-flight-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  padding-left:10px;
+}
+.rotation-flight-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:8px 12px;
+  border-radius:999px;
+  background:#e2f1fc!important;
+  border:1px solid #d1e6f7!important;
+  color:#193653!important;
+  font-size:clamp(14px,4vw,17px);
+  font-weight:850;
+  line-height:1.15;
+  white-space:nowrap;
+}
+.rotation-flight-chip span{color:#176da8;font-size:17px}
+@media(max-width:480px){
+ .rotation-card .rotation-card-body{padding:13px 12px 15px!important}
+ .rotation-route-line{gap:6px 5px}
+ .rotation-airport-code{min-height:36px;padding:5px 10px;border-radius:11px}
+ .rotation-flight-chips{gap:6px;padding-left:8px}
+ .rotation-flight-chip{padding:7px 10px;font-size:14px}
+}
+
 </style>
 </head>
 
