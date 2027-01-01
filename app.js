@@ -2268,6 +2268,10 @@ function financePanelHTML() {
           <select id="financeLayover" class="finance-control" required>
             <option value="">Choisir une escale</option>${currentLayoverRows.map(l=>`<option value="${escapeFinanceHTML(l.id)}">${escapeFinanceHTML(l.airport_code)} · ${escapeFinanceHTML(l.flight_number||"")} · ${new Date(l.arrival_at).toLocaleDateString("fr-FR")}</option>`).join("")}
           </select>
+          <div class="finance-expense-history">
+            <div class="label">HISTORIQUE DES DÉPENSES</div>
+            <div id="financeExpenseList"><div class="small">Chargement des dépenses…</div></div>
+          </div>
           <div class="finance-grid">
             <div>
               <label class="finance-label" for="financeDate">Date de dépense</label>
@@ -2299,10 +2303,10 @@ function financePanelHTML() {
       ` : `<div class="small">Consultation uniquement · la création et la modification des dépenses sont réservées à Admin.</div>`}
     </section>
     ${canEdit ? delayReviewPanelHTML() : ""}
-    <section class="card">
+    ${canEdit ? "" : `<section class="card finance-expense-history">
       <div class="label">HISTORIQUE DES DÉPENSES</div>
       <div id="financeExpenseList"><div class="small">Chargement des dépenses…</div></div>
-    </section>
+    </section>`}
   `;
 }
 
