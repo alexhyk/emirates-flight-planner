@@ -2371,25 +2371,43 @@ async function fetchStoredFinanceRate(currency, expenseDate) {
 
 async function persistFinanceRate(currency, rateInfo, provider) {
   if (currency === "AED") return null;
+
+  // The rate was fetched from the archive immediately before expense entry.
+  // Reuse that immutable archived row instead of trying to save it again.
+  const {data:archived,error:archiveReadError} = await sb
+    .from("exchange_rates")
+    .select("id,rate,provider")
+    .eq("base_currency",currency)
+    .eq("quote_currency","AED")
+    .eq("rate_date",rateInfo.date)
+    .eq("rate",rateInfo.rate)
+    .order("retrieved_at",{ascending:false})
+    .limit(1)
+    .maybeSingle();
+  if (!archiveReadError && archived) return archived.id;
+
+  const effectiveProvider = provider || rateInfo.provider || "manual";
   const args = {
     p_roster_id:ROSTER_ID,
     p_currency:currency,
     p_rate_date:rateInfo.date,
     p_rate:rateInfo.rate,
-    p_provider:provider,
+    p_provider:effectiveProvider,
     p_source_reference:rateInfo.source || null
   };
   const {data,error} = await sb.rpc("save_exchange_rate", args);
   if (!error) return data;
 
-  // Preserve a previously stored rate for the same provider/date rather than overwriting it.
+  // Preserve an existing same-provider/date rate rather than overwriting it.
   const {data:existing,error:readError} = await sb
     .from("exchange_rates")
     .select("id,rate")
     .eq("base_currency",currency)
     .eq("quote_currency","AED")
     .eq("rate_date",rateInfo.date)
-    .eq("provider",provider)
+    .eq("provider",effectiveProvider)
+    .order("retrieved_at",{ascending:false})
+    .limit(1)
     .maybeSingle();
   if (!readError && existing && Number(existing.rate) === Number(rateInfo.rate)) return existing.id;
   throw error;
