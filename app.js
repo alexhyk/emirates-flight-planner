@@ -2334,7 +2334,7 @@ function updateFinanceBalancePreview(){
  const newAED=amount>0&&Number.isFinite(expenseRate)&&expenseRate>0?amount*expenseRate:0;
  const remainingAED=allowanceAED-balance.spentAED-newAED;
  const remainingLocal=remainingAED/a2Fx;
- target.textContent="Solde après cette dépense : "+remainingLocal.toFixed(2)+" "+balance.currency+" · "+remainingAED.toFixed(2)+" AED";
+ target.innerHTML='<span class="finance-balance-label">Solde après cette dépense</span><span class="finance-balance-values"><strong>'+remainingLocal.toFixed(2)+' '+safeVal(balance.currency)+'</strong><b>'+remainingAED.toFixed(2)+' AED</b></span>';
 }
 function updateFinanceEstimate() {
   const amount = Number($("#financeAmount")?.value);
