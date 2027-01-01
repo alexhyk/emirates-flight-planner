@@ -654,17 +654,26 @@ input[type=email],input[type=password] {
     try {
       if (status) status.textContent = "Chargement des services sécurisés…";
       try {
-        await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js");
+        await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js", 8000);
       } catch (firstError) {
-        console.warn("Premier CDN Supabase indisponible, essai du CDN de secours.", firstError);
-        await loadScript("https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js");
+        console.warn("CDN jsDelivr Supabase indisponible, essai d'UNPKG.", firstError);
+        try {
+          await loadScript("https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js", 8000);
+        } catch (secondError) {
+          console.warn("CDN UNPKG indisponible, essai du module ESM.", secondError);
+          const mod = await Promise.race([
+            import("https://esm.sh/@supabase/supabase-js@2?bundle"),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("Délai dépassé pendant le chargement du service Supabase.")), 12000))
+          ]);
+          window.supabase = { createClient: mod.createClient };
+        }
       }
 
       if (!window.supabase || typeof window.supabase.createClient !== "function") {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=202701010730");
+      await loadScript("app.js?v=202701010101");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
