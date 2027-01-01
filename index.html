@@ -1036,6 +1036,67 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
  .rotation-flight-chip{padding:7px 10px;font-size:14px}
 }
 
+
+/* V4.13 — Apply base/destination airport color coding on Home screens */
+.airport-code-tag{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ padding:2px 8px;
+ border-radius:8px;
+ color:#fff!important;
+ font-weight:900;
+ line-height:1.15;
+ vertical-align:middle;
+ white-space:nowrap;
+}
+.airport-code-tag.is-base{background:#193653!important;color:#fff!important}
+.airport-code-tag.is-destination{background:#d71920!important;color:#fff!important}
+.airport-route-arrow{
+ display:inline-block;
+ color:#287fba!important;
+ font-weight:900;
+ margin:0 5px;
+}
+.home-hero-route{
+ display:flex!important;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:5px;
+}
+.home-hero-route .airport-code-tag{
+ font-size:.88em;
+ padding:3px 8px;
+ border-radius:8px;
+}
+.home-preview-route{
+ display:flex;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:3px;
+}
+.home-preview-route .airport-code-tag{
+ font-size:.9em;
+ padding:2px 6px;
+ border-radius:6px;
+}
+.home-next-route{
+ display:flex!important;
+ align-items:center;
+ flex-wrap:wrap;
+ gap:3px;
+}
+.home-next-route .airport-code-tag{
+ font-size:.92em;
+ padding:3px 8px;
+ border-radius:7px;
+}
+@media(max-width:480px){
+ .home-hero-route{gap:4px}
+ .home-hero-route .airport-route-arrow{margin:0 1px}
+ .home-preview-route .airport-route-arrow,.home-next-route .airport-route-arrow{margin:0 2px}
+}
+
 </style>
 </head>
 
