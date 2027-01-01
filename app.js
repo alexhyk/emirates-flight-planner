@@ -36,6 +36,8 @@ let globeUpdateInterval = null;
 let globeFocusKey = null; let globeShowAllFlights = false;
 let flightHistory = [];
 let cityHotelProfiles = {};
+let a2HotelCatalog = [];
+let a2HotelSelections = {};
 let layoverOverrides = {};
 let currentLayoverRows = [];
 let currentRotationRows = [];
@@ -1885,7 +1887,7 @@ function render(flights) {
 // =====================================================
 // V4.7.7 — HISTORIQUE DE VOL, HÔTELS PARTAGÉS & ADS-B
 // =====================================================
-function sectorKey(f){return `${f.number}|${f.origin}|${f.destination}|${new Date(f.start).toISOString()}`;}
+function sectorKey(f){return `${normalizeHotelFlightNumber(f.number)}|${f.origin}|${f.destination}|${new Date(f.start).toISOString()}`;}
 function sectorRow(f){return {roster_id:ROSTER_ID,sector_key:sectorKey(f),flight_number:f.number,origin:f.origin,destination:f.destination,start_at:new Date(f.start).toISOString(),end_at:new Date(f.end).toISOString()};}
 async function syncFlightHistory(flights){
   // V4.9 is the source of truth. The browser must never write legacy flight_history rows.
@@ -1904,8 +1906,35 @@ async function loadFlightHistory(fallback){
     }));
   if(!flightHistory.length && fallback) flightHistory=fallback.map(sectorRow);
 }
+function normalizeHotelFlightNumber(value){
+  const raw=String(value||'').trim().toUpperCase();
+  if(raw==='*')return '*';
+  const digits=raw.replace(/^EK/,'').replace(/^0+(?=\d)/,'');
+  return digits ? `EK${digits}` : '';
+}
 function hotelProfileKey(flightNumber,destination){
-  return `${String(flightNumber||'').trim().toUpperCase()}|${String(destination||'').trim().toUpperCase()}`;
+  return `${normalizeHotelFlightNumber(flightNumber)}|${String(destination||'').trim().toUpperCase()}`;
+}
+function a2SelectionKey(flightNumber,destination){
+  return `${normalizeHotelFlightNumber(flightNumber)}|${String(destination||'').trim().toUpperCase()}`;
+}
+function a2EntriesForDestination(destination){
+  return a2HotelCatalog.filter(x=>String(x.iata_code||'').toUpperCase()===String(destination||'').toUpperCase());
+}
+function selectedA2Hotel(flightNumber,destination){
+  const selection=a2HotelSelections[a2SelectionKey(flightNumber,destination)];
+  if(selection)return a2HotelCatalog.find(x=>x.id===selection.catalog_id)||null;
+  const profile=findHotelProfile(flightNumber,destination);
+  if(!profile||!profile.hotel_name)return null;
+  const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+  const target=norm(profile.hotel_name);
+  const candidates=a2EntriesForDestination(destination);
+  return candidates.find(x=>[x.hotel_name,x.city_label].some(v=>{const n=norm(v);return n&&(n.includes(target)||target.includes(n));}))||null;
+}
+function findHotelProfile(flightNumber,destination){
+  const exact=cityHotelProfiles[hotelProfileKey(flightNumber,destination)];
+  if(exact)return exact;
+  return cityHotelProfiles[hotelProfileKey('*',destination)]||null;
 }
 function openHotelManager(){
  if(currentRole!=='admin')return;
@@ -1930,12 +1959,19 @@ function openHotelManager(){
  };
 }
 async function loadHotelData(){
-  const {data,error}=await sb.from('flight_hotel_profiles')
-    .select('id,roster_id,flight_number,destination,hotel_name,address,phone,wake_time,pickup_time,pickup_place,notes,current_version,updated_at')
-    .eq('roster_id',ROSTER_ID);
-  if(error) throw error;
+  const [profiles,catalog,selections]=await Promise.all([
+    sb.from('flight_hotel_profiles').select('id,roster_id,flight_number,destination,hotel_name,address,phone,wake_time,pickup_time,pickup_place,notes,current_version,updated_at').eq('roster_id',ROSTER_ID),
+    sb.from('a2_hotel_catalog').select('id,country,city_label,hotel_name,iata_code,currency,breakfast,lunch,dinner,effective_from').order('iata_code').order('effective_from',{ascending:false}),
+    sb.from('a2_hotel_selections').select('flight_number,destination,catalog_id').eq('roster_id',ROSTER_ID)
+  ]);
+  if(profiles.error) throw profiles.error;
+  if(catalog.error) throw catalog.error;
+  if(selections.error) throw selections.error;
   cityHotelProfiles={};
-  (data||[]).forEach(row=>{cityHotelProfiles[hotelProfileKey(row.flight_number,row.destination)]=row;});
+  (profiles.data||[]).forEach(row=>{cityHotelProfiles[hotelProfileKey(row.flight_number,row.destination)]=row;});
+  a2HotelCatalog=catalog.data||[];
+  a2HotelSelections={};
+  (selections.data||[]).forEach(row=>{a2HotelSelections[a2SelectionKey(row.flight_number,row.destination)]=row;});
   layoverOverrides={};
 }
 function hotelValues(row){return {hotel:row?.hotel_name||'',address:row?.address||'',phone:row?.phone||'',wake:row?.wake_time||'',pickup:row?.pickup_time||'',pickupPlace:row?.pickup_place||'',notes:row?.notes||''};}
@@ -2042,14 +2078,33 @@ function allowanceAmountText(r){const a=r.amount_aed==null?null:Number(r.amount_
 function allowanceCardHTML(r){return '<article class="allowance-row"><div class="allowance-row-head"><strong>'+escapeFinanceHTML(allowanceTypeLabel(r.allowance_type))+'</strong><span class="allowance-status">'+escapeFinanceHTML(allowanceStatusLabel(r.calculation_status))+'</span></div><div class="allowance-amount">'+escapeFinanceHTML(allowanceAmountText(r))+'</div><div class="small">'+escapeFinanceHTML(r.destination||'')+(r.local_service_date?' · '+escapeFinanceHTML(r.local_service_date):'')+'</div>'+(r.exchange_rate_id?'<div class="small">Conversion enregistrée · référence FX conservée</div>':'')+'</article>';}
 function layoverAllowanceRows(l){if(!l||!l.code||!l.start||!l.end)return [];const tz=airportDB[l.code]?.tz||'UTC';const dateOf=v=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(v)).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};const start=dateOf(l.start),end=dateOf(l.end);return currentAllowanceRows.filter(r=>String(r.destination||'').toUpperCase()===String(l.code).toUpperCase()&&r.local_service_date&&r.local_service_date>=start&&r.local_service_date<=end);}
 function allowanceSectionHTML(rows,empty){if(!rows.length)return '<div class="allowance-empty">'+empty+'</div>';const total=rows.reduce((s,r)=>s+(r.amount_aed==null?0:Number(r.amount_aed)),0),known=rows.filter(r=>r.amount_aed!=null).length;return '<div class="allowance-list">'+rows.map(allowanceCardHTML).join('')+'</div><div class="allowance-total"><span>Total calculé</span><strong>'+(known?total.toFixed(2)+' AED':'—')+'</strong></div>';}
-function financeAllowancesHTML(){const meals=currentAllowanceRows.filter(r=>['breakfast','lunch','dinner'].includes(r.allowance_type));return '<section class="card allowance-panel"><div class="label">MEAL ALLOWANCES</div><div class="allowance-intro">Indemnités repas calculées et enregistrées pour les escales.</div>'+allowanceSectionHTML(meals,'Aucune indemnité repas calculée pour le moment.')+'</section>';}
+function financeAllowancesHTML(){const meals=currentAllowanceRows.filter(r=>['breakfast','lunch','dinner'].includes(r.allowance_type));return '<section class="card allowance-panel"><div class="label">MEAL ALLOWANCES</div><div class="allowance-intro">Indemnités repas calculées et enregistrées pour les escales.</div><div class="small">Collecte quotidienne des taux de référence : <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>. Le taux et sa source sont conservés avec la date de référence.</div>'+allowanceSectionHTML(meals,'Aucune indemnité repas calculée pour le moment.')+'</section>';}
 async function layoverMealRateHTML(lay){
  const tz=airportDB[lay.code]?.tz||'UTC';
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(lay.start)).map(x=>[x.type,x.value]));
  const serviceDate=parts.year+'-'+parts.month+'-'+parts.day;
+ const a2Entries=a2EntriesForDestination(lay.code).filter(x=>String(x.effective_from||'')<=serviceDate);
+ const selectedA2=selectedA2Hotel(lay.flightNumber,lay.code);
+ const chosenA2=selectedA2&&String(selectedA2.effective_from||'')<=serviceDate?selectedA2:null;
+ if(a2Entries.length>1&&!chosenA2)return '<div class="allowance-empty">Plusieurs hôtels A2 sont disponibles pour '+escapeFinanceHTML(lay.code)+'. Sélectionne l’établissement dans la section Hôtel pour afficher le bon barème.</div>';
+ const a2Rate=chosenA2||a2Entries[0]||null;
+ if(a2Rate){
+   const currency=String(a2Rate.currency||'').trim().toUpperCase();
+   let fx=null;
+   if(currency==='AED')fx=1;
+   else{
+     const {data:fxRows,error:fxError}=await sb.from('exchange_rates').select('rate,rate_date,provider').eq('base_currency',currency).eq('quote_currency','AED').lte('rate_date',serviceDate).order('rate_date',{ascending:false}).limit(1);
+     if(fxError)throw fxError;
+     if(fxRows&&fxRows.length)fx=Number(fxRows[0].rate);
+   }
+   const rateRows=[['Breakfast',a2Rate.breakfast],['Lunch',a2Rate.lunch],['Dinner',a2Rate.dinner]];
+   return '<div class="allowance-intro">Barème A2 · '+escapeFinanceHTML(a2Rate.hotel_name||a2Rate.city_label)+' · vol '+escapeFinanceHTML(lay.flightNumber||'—')+' · '+escapeFinanceHTML(lay.code)+' · effectif depuis '+escapeFinanceHTML(a2Rate.effective_from)+'</div><div class="allowance-rate-list">'+rateRows.map(([label,amount])=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span>'+Number(amount).toLocaleString('en-US')+' '+escapeFinanceHTML(currency)+(fx!==null?' · '+(Number(amount)*fx).toFixed(2)+' AED':' · conversion indisponible')+'</span></div>').join('')+'</div><div class="small">'+(fx!==null?'Taux '+currency+'/AED utilisé : '+fx+' · dernière date disponible au '+escapeFinanceHTML(serviceDate)+'.':'Aucun taux '+currency+'/AED enregistré à la date de service. Le tarif local reste affiché.')+'</div>';
+ }
  const meals=[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']];
+ const profile=findHotelProfile(lay.flightNumber,lay.code);
+ if(!profile)return '<div class="allowance-empty">Aucun hôtel associé au vol '+escapeFinanceHTML(lay.flightNumber||'—')+' à '+escapeFinanceHTML(lay.code)+'. Vérifie le profil hôtelier avant le calcul des repas.</div>';
  const results=await Promise.all(meals.map(async ([type,label])=>{
-  const {data,error}=await sb.rpc('resolve_destination_meal_rate',{p_roster_id:ROSTER_ID,p_airport_code:lay.code,p_meal_type:type,p_service_date:serviceDate});
+  const {data,error}=await sb.rpc('resolve_destination_meal_rate',{p_roster_id:ROSTER_ID,p_hotel_profile_id:profile.id,p_meal_type:type,p_service_date:serviceDate});
   if(error)throw error;
   const row=Array.isArray(data)?data[0]:data;
   return row?{label,row}:null;
@@ -2061,11 +2116,26 @@ async function layoverMealRateHTML(lay){
 async function openLayover(lay,next){
  const flightNumber=lay.flightNumber||next?.number||'';
  const key=hotelProfileKey(flightNumber,lay.code);
- const profile=cityHotelProfiles[key]||{};
+ const profile=findHotelProfile(flightNumber,lay.code)||{};
  const v=hotelValues(profile);
  const editable=currentRole==='admin';
  const ro=editable?'':'disabled';
- showSheet(`<div class="label">DÉTAILS DE L’ESCALE</div><h2 style="color:var(--gold)">${cityName(lay.code)} · ${lay.code}</h2><div class="route">${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s)</div><div class="small">Secteur de référence : ${safeVal(flightNumber||'—')}</div><div class="card"><div class="label">HÔTEL & TRANSPORT ${editable?'· MODIFIABLE':'· LECTURE SEULE'}</div><div class="edit-field"><label>Nom de l’hôtel</label><input id="hotelName" value="${safeVal(v.hotel)}" ${ro} placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Adresse</label><input id="hotelAddress" value="${safeVal(v.address)}" ${ro} placeholder="Adresse de l’hôtel"></div><div class="edit-grid"><div class="edit-field"><label>Téléphone</label><input id="hotelPhone" value="${safeVal(v.phone)}" ${ro} placeholder="Téléphone"></div><div class="edit-field"><label>Wake-up call</label><input id="wakeTime" type="time" step="300" value="${safeVal(v.wake)}" ${ro}></div><div class="edit-field"><label>Heure du pick-up</label><input id="pickupTime" type="time" step="300" value="${safeVal(v.pickup)}" ${ro}></div><div class="edit-field"><label>Lieu du pick-up</label><input id="pickupPlace" value="${safeVal(v.pickupPlace)}" ${ro} placeholder="Lobby, entrée…"></div></div><div class="edit-field"><label>Notes</label><textarea id="hotelNotes" ${ro}>${safeVal(v.notes)}</textarea></div>${editable?`<button id="saveLayover" type="button" style="margin-top:12px">Enregistrer le profil hôtel</button>`:''}<div class="small" style="margin-top:10px">Profil partagé par numéro de vol et destination. Les anciennes versions restent historisées dans Supabase.</div></div><section class="card allowance-panel layover-allowance-panel"><div class="label">ALLOWANCES · CETTE ESCALE</div>${allowanceSectionHTML(layoverAllowanceRows(lay),'Aucune indemnité calculée pour cette escale à ce jour.')}<div class="allowance-group"><h3>Barème des repas</h3><div id="layoverMealRates" class="allowance-empty">Chargement des tarifs et conversion AED…</div></div></section>`);
+ const a2Entries=a2EntriesForDestination(lay.code);
+ const chosenA2=selectedA2Hotel(flightNumber,lay.code);
+ const a2Selector=a2Entries.length>1?'<div class="edit-field"><label>Hôtel A2 · '+safeVal(lay.code)+'</label><select id="a2HotelChoice" '+(editable?'':'disabled')+'>'+(chosenA2?'':'<option value="" selected disabled>Choisir un hôtel</option>')+a2Entries.map(x=>'<option value="'+safeVal(x.id)+'" '+(chosenA2?.id===x.id?'selected':'')+'>'+safeVal(x.hotel_name||x.city_label)+' · '+safeVal(x.currency)+' · '+safeVal(x.effective_from)+'</option>').join('')+'</select><div class="small">Choix mémorisé pour ce numéro de vol et cette destination.</div></div>':'';
+ showSheet(`<div class="label">DÉTAILS DE L’ESCALE</div><h2 style="color:var(--gold)">${cityName(lay.code)} · ${lay.code}</h2><div class="route">${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s)</div><div class="small">Secteur de référence : ${safeVal(flightNumber||'—')}</div><div class="card"><div class="label">HÔTEL & TRANSPORT ${editable?'· MODIFIABLE':'· LECTURE SEULE'}</div>${a2Selector}<div class="edit-field"><label>Nom de l’hôtel</label><input id="hotelName" value="${safeVal(v.hotel)}" ${ro} placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Adresse</label><input id="hotelAddress" value="${safeVal(v.address)}" ${ro} placeholder="Adresse de l’hôtel"></div><div class="edit-grid"><div class="edit-field"><label>Téléphone</label><input id="hotelPhone" value="${safeVal(v.phone)}" ${ro} placeholder="Téléphone"></div><div class="edit-field"><label>Wake-up call</label><input id="wakeTime" type="time" step="300" value="${safeVal(v.wake)}" ${ro}></div><div class="edit-field"><label>Heure du pick-up</label><input id="pickupTime" type="time" step="300" value="${safeVal(v.pickup)}" ${ro}></div><div class="edit-field"><label>Lieu du pick-up</label><input id="pickupPlace" value="${safeVal(v.pickupPlace)}" ${ro} placeholder="Lobby, entrée…"></div></div><div class="edit-field"><label>Notes</label><textarea id="hotelNotes" ${ro}>${safeVal(v.notes)}</textarea></div>${editable?`<button id="saveLayover" type="button" style="margin-top:12px">Enregistrer le profil hôtel</button>`:''}<div class="small" style="margin-top:10px">Profil partagé par numéro de vol et destination. Les anciennes versions restent historisées dans Supabase.</div></div><section class="card allowance-panel layover-allowance-panel"><div class="label">ALLOWANCES · CETTE ESCALE</div>${allowanceSectionHTML(layoverAllowanceRows(lay),'Aucune indemnité calculée pour cette escale à ce jour.')}<div class="allowance-group"><h3>Barème des repas</h3><div id="layoverMealRates" class="allowance-empty">Chargement des tarifs et conversion AED…</div></div></section>`);
+ const a2Choice=document.getElementById('a2HotelChoice');
+ if(a2Choice&&editable){
+  a2Choice.onchange=async()=>{
+   a2Choice.disabled=true;
+   const {error}=await sb.from('a2_hotel_selections').upsert({roster_id:ROSTER_ID,flight_number:normalizeHotelFlightNumber(flightNumber),destination:lay.code,catalog_id:a2Choice.value,selected_by:currentUser.id},{onConflict:'roster_id,flight_number,destination'});
+   a2Choice.disabled=false;
+   if(error){alert('Impossible d’enregistrer le choix hôtel : '+error.message);return;}
+   a2HotelSelections[a2SelectionKey(flightNumber,lay.code)]={flight_number:normalizeHotelFlightNumber(flightNumber),destination:lay.code,catalog_id:a2Choice.value};
+   const target=document.getElementById('layoverMealRates');
+   if(target)target.outerHTML=await layoverMealRateHTML(lay);
+  };
+ }
  const mealRateTarget=document.getElementById('layoverMealRates');if(mealRateTarget){try{mealRateTarget.outerHTML=await layoverMealRateHTML(lay);}catch(err){mealRateTarget.textContent='Impossible de charger les tarifs : '+err.message;}}
  if(!editable)return;
  document.getElementById('saveLayover').onclick=async()=>{
@@ -2101,7 +2171,7 @@ function rotationCardHTML(g,i){const route=rotationRoute(g);const first=g.flight
 const FINANCE_CURRENCIES = [
   "AED","EUR","USD","GBP","INR","CHF","CAD","AUD","SGD","JPY",
   "CNY","HKD","THB","MYR","IDR","PHP","KRW","NZD","SAR","QAR",
-  "KWD","BHD","OMR","ZAR","TRY","EGP","MAD","TND","BRL","MXN"
+  "KWD","BHD","OMR","ZAR","TRY","EGP","MAD","TND","BRL","MXN","LKR","MUR","SCR"
 ];
 
 let financeRows = [];
@@ -2192,20 +2262,26 @@ function updateFinanceEstimate() {
     : "Montant en AED : —";
 }
 
-async function fetchFrankfurterRate(currency, expenseDate) {
-  if (currency === "AED") return { rate:1, date:expenseDate, source:"AED identity" };
-  const end = new Date(`${expenseDate}T00:00:00Z`);
-  if (!Number.isFinite(end.getTime())) throw new Error("Date de dépense invalide.");
-  const start = new Date(end.getTime() - 7 * 86400000).toISOString().slice(0,10);
-  const url = `https://api.frankfurter.dev/v2/rates?from=${encodeURIComponent(start)}&to=${encodeURIComponent(expenseDate)}&base=${encodeURIComponent(currency)}&quotes=AED`;
-  const response = await fetch(url, { headers:{ "Accept":"application/json" } });
-  if (!response.ok) throw new Error(`Frankfurter indisponible (${response.status}).`);
-  const rows = await response.json();
-  const match = (Array.isArray(rows) ? rows : [])
-    .filter(r => r.base === currency && r.quote === "AED" && Number(r.rate) > 0 && r.date <= expenseDate)
-    .sort((a,b) => b.date.localeCompare(a.date))[0];
-  if (!match) throw new Error("Aucun taux publié trouvé dans les 7 jours précédant cette dépense.");
-  return { rate:Number(match.rate), date:match.date, source:url };
+async function fetchStoredFinanceRate(currency, expenseDate) {
+  if (currency === "AED") return { rate:1, date:expenseDate, source:"AED identity", provider:"AED" };
+  if (!/^[A-Z]{3}$/.test(currency) || !/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) {
+    throw new Error("Devise ou date de dépense invalide.");
+  }
+  const cutoff=new Date(new Date(expenseDate+"T00:00:00Z").getTime()-7*86400000).toISOString().slice(0,10);
+  const {data,error}=await sb.from("exchange_rates")
+    .select("id,rate,rate_date,provider,source_reference")
+    .eq("base_currency",currency)
+    .eq("quote_currency","AED")
+    .lte("rate_date",expenseDate)
+    .gte("rate_date",cutoff)
+    .order("rate_date",{ascending:false})
+    .limit(1)
+    .maybeSingle();
+  if(error)throw error;
+  if(!data || !(Number(data.rate)>0)) {
+    throw new Error("Aucun taux archivé pour cette devise à la date de dépense (ou dans les 7 jours précédents). Saisis le taux manuellement.");
+  }
+  return {rate:Number(data.rate),date:data.rate_date,source:data.source_reference||data.provider,provider:data.provider};
 }
 
 async function persistFinanceRate(currency, rateInfo, provider) {
@@ -2282,10 +2358,10 @@ async function handleFinanceRateFetch() {
   }
   status.textContent = "Recherche du taux…";
   try {
-    const found = await fetchFrankfurterRate(currency,date);
+    const found = await fetchStoredFinanceRate(currency,date);
     financeRateCache = { currency, expenseDate:date, rate:found.rate, rateDate:found.date, source:found.source };
     rateInput.value = String(found.rate);
-    status.textContent = `Frankfurter · cours du ${found.date}`;
+    status.textContent = `${found.provider} · cours du ${found.date}`;
   } catch (err) {
     financeRateCache = null;
     status.textContent = `${err.message} Tu peux saisir le taux manuellement.`;
@@ -2329,7 +2405,7 @@ function bindFinancePanel() {
     button.textContent="Enregistrement…";
     try {
       let rateInfo;
-      let provider="Frankfurter";
+      let provider="Daily FX archive";
       if(currency==="AED") {
         rateInfo={rate:1,date:expenseDate,source:"AED identity"};
       } else if(financeRateCache && financeRateCache.currency===currency &&
@@ -2338,8 +2414,9 @@ function bindFinancePanel() {
         rateInfo={rate:financeRateCache.rate,date:financeRateCache.rateDate,source:financeRateCache.source};
       } else {
         try {
-          const found=await fetchFrankfurterRate(currency,expenseDate);
+          const found=await fetchStoredFinanceRate(currency,expenseDate);
           rateInfo={rate:found.rate,date:found.date,source:found.source};
+          provider=found.provider||provider;
         } catch(apiError) {
           const manual=Number($("#financeRate").value);
           if(!Number.isFinite(manual) || manual<=0) throw new Error(`${apiError.message} Saisis un taux manuel pour continuer.`);
