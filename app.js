@@ -2109,7 +2109,9 @@ async function layoverMealRateHTML(lay){
    const rateRows=[['Breakfast',a2Rate.breakfast],['Lunch',a2Rate.lunch],['Dinner',a2Rate.dinner]];
    const localTotal=rateRows.reduce((sum,[,amount])=>sum+Number(amount||0),0);
    const aedTotal=fx!==null?localTotal*fx:null;
-   const spentAED=financeRows.filter(e=>e.layover_id===lay.id&&e.status!=='cancelled').reduce((sum,e)=>sum+(e.amount_aed==null?0:Number(e.amount_aed)),0);
+   const {data:layoverExpenses,error:expenseError}=await sb.from('expenses').select('amount_aed,status').eq('roster_id',ROSTER_ID).eq('layover_id',lay.id);
+   if(expenseError)throw expenseError;
+   const spentAED=(layoverExpenses||[]).filter(e=>e.status!=='cancelled').reduce((sum,e)=>sum+(e.amount_aed==null?0:Number(e.amount_aed)),0);
    const remainingAED=aedTotal!==null?aedTotal-spentAED:null;
    const remainingLocal=remainingAED!==null&&fx>0?remainingAED/fx:null;
    return '<div class="allowance-rate-list">'+rateRows.map(([label,amount])=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span class="allowance-local-amount">'+Number(amount).toLocaleString('en-US')+' '+escapeFinanceHTML(currency)+'</span><b class="allowance-aed-amount">'+(fx!==null?(Number(amount)*fx).toFixed(2)+' AED':'Conversion indisponible')+'</b></div>').join('')+'</div><div class="allowance-meal-total"><strong>TOTAL</strong><span class="allowance-local-amount">'+localTotal.toFixed(2)+' '+escapeFinanceHTML(currency)+'</span><b class="allowance-aed-amount">'+(aedTotal!==null?aedTotal.toFixed(2)+' AED':'—')+'</b></div><div class="layover-expense-balance"><span>Solde après dépenses enregistrées</span><strong>'+(remainingLocal!==null?remainingLocal.toFixed(2)+' '+escapeFinanceHTML(currency):'—')+'</strong><b>'+(remainingAED!==null?remainingAED.toFixed(2)+' AED':'Conversion indisponible')+'</b></div>';
