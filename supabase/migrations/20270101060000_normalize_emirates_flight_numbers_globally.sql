@@ -10,7 +10,7 @@ AS $function$
   SELECT CASE
     WHEN upper(btrim(p_flight_number)) = '*' THEN '*'
     WHEN upper(btrim(p_flight_number)) ~ '^EK[0-9]+$'
-      THEN 'EK' || ltrim(substring(upper(btrim(p_flight_number)) FROM 3), '0')
+      THEN 'EK' || COALESCE(NULLIF(ltrim(substring(upper(btrim(p_flight_number)) FROM 3), '0'), ''), '0')
     ELSE upper(btrim(p_flight_number))
   END;
 $function$;
