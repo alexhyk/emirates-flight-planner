@@ -2290,7 +2290,7 @@ function financePanelHTML() {
               <div id="financeRateStatus" class="small" aria-live="polite">Le taux sera recherché automatiquement.</div>
             </div>
           </div>
-          <div id="financeEstimate" class="finance-estimate">Montant en AED : —</div>
+          <div id="financeEstimate" class="finance-estimate">Montant en AED : —</div>\n          <div id="financeBalancePreview" class="finance-estimate">Solde restant après dépense : —</div>
           <button id="financeSubmit" class="primary" type="submit" ${rotations?"":"disabled"}>Enregistrer la dépense</button>
           ${rotations?"":'<div class="small">Aucune rotation disponible pour rattacher une dépense.</div>'}
         </form>
@@ -2304,6 +2304,36 @@ function financePanelHTML() {
   `;
 }
 
+function layoverMealBalance(layoverId){
+ const lay=currentLayoverRows.find(x=>x.id===layoverId);if(!lay)return null;
+ const start=String(lay.arrival_at||'').slice(0,10),end=String(lay.departure_at||'').slice(0,10);
+ const meals=currentAllowanceRows.filter(r=>r.destination===lay.airport_code&&['breakfast','lunch','dinner'].includes(r.allowance_type)&&r.calculation_status!=='rejected'&&r.local_service_date>=start&&r.local_service_date<=end);
+ const known=meals.filter(r=>r.amount_aed!=null);
+ if(!known.length)return null;
+ const allowanceAED=known.reduce((sum,r)=>sum+Number(r.amount_aed||0),0);
+ const localCurrencies=[...new Set(known.map(r=>String(r.original_currency||'').trim().toUpperCase()).filter(Boolean))];
+ const localTotal=localCurrencies.length===1&&known.every(r=>r.original_amount!=null)?known.reduce((sum,r)=>sum+Number(r.original_amount||0),0):null;
+ const expenses=financeRows.filter(e=>e.layover_id===layoverId&&e.status!=='cancelled');
+ const spentAED=expenses.reduce((sum,e)=>sum+(e.amount_aed==null?0:Number(e.amount_aed)),0);
+ return {currency:localCurrencies.length===1?localCurrencies[0]:null,localTotal,allowanceAED,spentAED,remainingAED:allowanceAED-spentAED};
+}
+function updateFinanceBalancePreview(){
+ const target=$("#financeBalancePreview");if(!target)return;
+ const layoverId=$("#financeLayover")?.value;const balance=layoverMealBalance(layoverId);
+ if(!balance){target.textContent="Solde restant : indemnités calculées indisponibles pour cette escale.";return;}
+ const amount=Number($("#financeAmount")?.value||0),currency=$("#financeCurrency")?.value;
+ const rate=currency==="AED"?1:Number($("#financeRate")?.value);
+ const newAED=amount>0&&Number.isFinite(rate)&&rate>0?amount*rate:0;
+ const remaining=balance.remainingAED-newAED;
+ let localText="";
+ if(balance.currency&&balance.localTotal!=null&&currency===balance.currency&&Number.isFinite(rate)&&rate>0){
+   localText=" · "+(remaining/rate).toFixed(2)+" "+balance.currency;
+ }else if(balance.currency&&balance.localTotal!=null){
+   const allowanceRate=balance.localTotal>0?balance.allowanceAED/balance.localTotal:null;
+   if(allowanceRate>0)localText=" · "+(remaining/allowanceRate).toFixed(2)+" "+balance.currency;
+ }
+ target.textContent="Solde restant après dépense : "+remaining.toFixed(2)+" AED"+localText;
+}
 function updateFinanceEstimate() {
   const amount = Number($("#financeAmount")?.value);
   const currency = $("#financeCurrency")?.value;
@@ -2420,6 +2450,7 @@ async function handleFinanceRateFetch() {
     status.textContent = `${err.message} Tu peux saisir le taux manuellement.`;
   }
   updateFinanceEstimate();
+  updateFinanceBalancePreview();
 }
 
 function bindFinancePanel() {
@@ -2435,11 +2466,11 @@ function bindFinancePanel() {
   }
   form.dataset.bound = "1";
   $("#financeFetchRate").addEventListener("click",handleFinanceRateFetch);
-  $("#financeLayover").addEventListener("change",applyLayoverExpenseCurrency);
-  $("#financeAmount").addEventListener("input",updateFinanceEstimate);
-  $("#financeRate").addEventListener("input",()=>{financeRateCache=null;updateFinanceEstimate();});
-  $("#financeCurrency").addEventListener("change",()=>{financeRateCache=null;$("#financeRate").value="";$("#financeRateStatus").textContent="Clique sur « Récupérer le taux ».";updateFinanceEstimate();});
-  $("#financeDate").addEventListener("change",()=>{financeRateCache=null;$("#financeRate").value="";$("#financeRateStatus").textContent="Clique sur « Récupérer le taux ».";updateFinanceEstimate();});
+  $("#financeLayover").addEventListener("change",()=>{applyLayoverExpenseCurrency();updateFinanceBalancePreview();});
+  $("#financeAmount").addEventListener("input",()=>{updateFinanceEstimate();updateFinanceBalancePreview();});
+  $("#financeRate").addEventListener("input",()=>{financeRateCache=null;updateFinanceEstimate();updateFinanceBalancePreview();});
+  $("#financeCurrency").addEventListener("change",()=>{financeRateCache=null;$("#financeRate").value="";$("#financeRateStatus").textContent="Clique sur « Récupérer le taux ».";updateFinanceEstimate();updateFinanceBalancePreview();});
+  $("#financeDate").addEventListener("change",()=>{financeRateCache=null;$("#financeRate").value="";$("#financeRateStatus").textContent="Clique sur « Récupérer le taux ».";updateFinanceEstimate();updateFinanceBalancePreview();});
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     const button=$("#financeSubmit");
