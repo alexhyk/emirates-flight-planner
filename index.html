@@ -1318,4 +1318,46 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
 /* V4.15 — Disable pinch/double-tap zoom while keeping vertical scrolling */
 html,body,#appArea,.detail-overlay,.detail-sheet{touch-action:pan-y!important;}
 html,body{overscroll-behavior-x:none!important;}
+
+/* V4.9 — compact rotation detail layout */
+.detail-sheet .rotation-detail-header{margin-bottom:18px}
+.detail-sheet .sheet-city-photo{width:100%;height:clamp(112px,22vh,170px);margin:0 0 14px;border-radius:18px}
+.detail-sheet .sheet-city-title{font-size:clamp(23px,5.5vw,30px);line-height:1.12;margin:5px 0 7px}
+.detail-sheet .rotation-detail-route{font-size:clamp(19px,5vw,25px);font-weight:850;line-height:1.35;color:var(--text);margin:6px 0}
+.detail-sheet .rotation-detail-route span{color:var(--cyan)}
+.detail-sheet .rotation-progress{margin:14px 0 20px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.detail-sheet .rotation-progress-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.detail-sheet .rotation-progress-summary b{font-size:14px}
+.detail-sheet .rotation-progress-summary span{font-size:12px;color:var(--muted);font-weight:800}
+.detail-sheet .rotation-progress-track{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.detail-sheet .rotation-progress-track i{display:block;height:100%;border-radius:99px;background:var(--gold)}
+.detail-sheet .rotation-section-label{font-size:12px;letter-spacing:.16em;font-weight:900;color:var(--gold);margin:0 0 8px}
+.detail-sheet .rotation-sector-state{font-size:10px;letter-spacing:.13em;font-weight:900;margin:13px 2px 6px;color:var(--muted)}
+.detail-sheet .rotation-sector-state.completed{color:#39a879}
+.detail-sheet .rotation-sector-state.current{color:var(--gold)}
+.detail-sheet .rotation-detail-flight{margin:0 0 12px;padding:13px;background:var(--card);border:1px solid var(--line);border-radius:17px;color:var(--text)}
+.detail-sheet .rotation-sector-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.detail-sheet .rotation-sector-number{font-size:14px;font-weight:900;letter-spacing:.04em}
+.detail-sheet .rotation-sector-duration{font-size:12px;font-weight:850;color:#17678a;background:#dff1fa;padding:5px 10px;border-radius:99px;white-space:nowrap}
+.detail-sheet .rotation-sector-route{font-size:20px;font-weight:900;margin:5px 0 9px;color:var(--text)}
+.detail-sheet .rotation-sector-route span{color:var(--cyan)}
+.detail-sheet .rotation-sector-airports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.detail-sheet .rotation-sector-airport{min-width:0;background:#e4f2f9;border:1px solid #d1e5ef;border-radius:13px;padding:10px 11px;color:#102943}
+.detail-sheet .rotation-sector-airport strong{display:block;font-size:23px;line-height:1.05}
+.detail-sheet .rotation-sector-airport b{display:block;font-size:12px;margin:2px 0 5px}
+.detail-sheet .rotation-sector-airport time{display:block;font-size:20px;font-weight:900;color:#12678a}
+.detail-sheet .rotation-sector-airport small{display:block;font-size:10px;line-height:1.35;color:#465b6b;overflow-wrap:anywhere}
+.detail-sheet .rotation-sector-footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:9px;padding:8px 2px 0;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.detail-sheet .rotation-sector-footer span+span{border-left:1px solid var(--line);padding-left:10px}
+.detail-sheet .rotation-sector-footer a{color:#6550b8;font-weight:750}
+.detail-sheet .rotation-layover{position:relative;margin:0 0 12px;padding:12px 38px 12px 14px;background:#fff6d8;color:#5a4310;border:1px solid #e8d58d;border-left:1px solid #e8d58d;border-radius:15px}
+.detail-sheet .rotation-layover strong{display:block;color:#62480a;font-size:14px}
+.detail-sheet .rotation-layover small{display:block;color:#62480a;font-size:12px;margin-top:2px}
+.detail-sheet .rotation-layover-details{display:block;color:#75602b;font-size:11px;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+.detail-sheet .rotation-layover-chevron{position:absolute;right:13px;top:50%;transform:translateY(-50%);font-size:25px;color:#62480a}
+.detail-sheet .rotation-hours-panel{margin-top:16px;padding:13px;background:var(--card);border:1px solid var(--line);border-radius:17px}
+.detail-sheet .rotation-hours-panel .annual-flight-stats{gap:8px}
+.detail-sheet .rotation-hours-panel .annual-flight-stats>div{min-width:0;padding:10px;border-radius:13px;background:#f4f1e8;border:1px solid #e4dfd1}
+.detail-sheet .rotation-hours-panel .annual-flight-stats strong{font-size:clamp(17px,4.4vw,22px)}
+@media(max-width:390px){.detail-sheet .rotation-sector-airport{padding:9px 8px}.detail-sheet .rotation-sector-airport strong{font-size:21px}.detail-sheet .rotation-sector-footer{font-size:10px}.detail-sheet .rotation-hours-panel .annual-flight-stats{grid-template-columns:1fr 1fr}}
 </style>
