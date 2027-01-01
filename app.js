@@ -2362,7 +2362,21 @@ async function openLayover(lay,next){
   await loadHotelData();button.textContent='Enregistré ✓';
  };
 }
-function rotationCardHTML(g,i){const route=rotationRoute(g);const first=g.flights[0],cityCode=route.find(c=>!isBase(c))||first.destination,photo=cityPhotos[cityCode]||"",sectors=g.flights.map(f=>f.number).join(" · "),total=totalFlightTimeText(g.flights);return `<article class="flight-card rotation-card destination-card" tabindex="0" role="button" data-rotation-index="${i}" aria-label="Détails de la rotation vers ${cityName(cityCode)}"><img class="destination-photo rotation-photo" src="${photo}" alt="Vue de ${cityName(cityCode)}" loading="lazy" onerror="this.style.display='none'"><div class="rotation-card-body"><div class="flight-card-top"><span class="rotation-city-title">${cityName(cityCode)}</span><span class="pill">${g.flights.length} vol(s)</span></div><div class="route" style="margin-top:8px">${route.join(' <span style="color:var(--cyan)">→</span> ')}</div><div class="flight-time">${sectors}</div><div class="small">${airportTime(first.start,first.origin,{day:"2-digit",month:"short",year:"numeric"})} · <strong class="rotation-total-time">${total} de vol</strong></div></div></article>`;}
+function rotationCardHTML(g,i){
+ const route=rotationRoute(g),first=g.flights[0],cityCode=route.find(c=>!isBase(c))||first.destination,photo=cityPhotos[cityCode]||"",total=totalFlightTimeText(g.flights);
+ const routeMarkup=route.map(code=>`<span class="rotation-airport-code ${isBase(code)?"is-base":"is-destination"}">${code}</span>`).join(' <span class="rotation-route-arrow">→</span> ');
+ const sectorMarkup=g.flights.map(f=>`<span class="rotation-flight-chip"><span aria-hidden="true">✈</span> ${f.number}</span>`).join("");
+ const dateLabel=airportTime(first.start,first.origin,{day:"2-digit",month:"short",year:"numeric"});
+ return `<article class="flight-card rotation-card destination-card" tabindex="0" role="button" data-rotation-index="${i}" aria-label="Détails de la rotation vers ${cityName(cityCode)}">
+  <img class="destination-photo rotation-photo" src="${photo}" alt="Vue de ${cityName(cityCode)}" loading="lazy" onerror="this.style.display='none'">
+  <div class="rotation-card-body">
+   <div class="flight-card-top"><span class="rotation-city-title">${cityName(cityCode)} · ${cityCode}</span><span class="pill">${g.flights.length} vol(s)</span></div>
+   <div class="rotation-date-duration"><span class="rotation-date"><span aria-hidden="true">▦</span> ${dateLabel}</span><span class="rotation-duration"><span aria-hidden="true">◷</span> ≈ ${total}</span></div>
+   <div class="rotation-route-line">${routeMarkup}</div>
+   <div class="rotation-flight-chips">${sectorMarkup}</div>
+  </div>
+ </article>`;
+}
 
 // =====================================================
 // FINANCES — EXPENSES + SIMPLE FRANKFURTER FX
