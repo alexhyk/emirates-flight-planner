@@ -1947,21 +1947,21 @@ function hotelProfilesForCatalog(entry){
   target && hotelNameKey(profile.hotel_name)===target
  );
 }
-function openHotelCatalogDetail(catalogId){
+function openHotelCatalogDetail(catalogId,onBack){
  const entry=a2HotelCatalog.find(item=>item.id===catalogId);
  if(!entry)return;
  const profiles=hotelProfilesForCatalog(entry);
  const allowance=['breakfast','lunch','dinner'].map(key=>
-  '<div class="allowance-row"><strong>'+({breakfast:'Petit-déjeuner',lunch:'Déjeuner',dinner:'Dîner'}[key])+'</strong><div class="small">'+safeVal(entry[key]??'—')+' '+safeVal(entry.currency||'')+'</div></div>'
+  '<div class="allowance-row" style="color:#dce9f6"><strong style="color:#f1f5fa">'+({breakfast:'Petit-déjeuner',lunch:'Déjeuner',dinner:'Dîner'}[key])+'</strong><div class="small" style="color:#c7d9ec">'+safeVal(entry[key]??'—')+' '+safeVal(entry.currency||'')+'</div></div>'
  ).join('');
  const profileDetails=profiles.length?profiles.map(profile=>
-  '<div class="allowance-row"><strong>'+safeVal(profile.flight_number||'Vol non précisé')+'</strong>'+
-  '<div class="small">Adresse : '+safeVal(profile.address||'Non renseignée')+'</div>'+
-  '<div class="small">Téléphone : '+safeVal(profile.phone||'Non renseigné')+'</div>'+
-  '<div class="small">Wake-up : '+safeVal(profile.wake_time||'Non configuré')+'</div>'+
-  '<div class="small">Pick-up : '+safeVal(profile.pickup_time||'Non configuré')+'</div>'+
-  '<div class="small">Lieu du pick-up : '+safeVal(profile.pickup_place||'Non renseigné')+'</div>'+
-  (profile.notes?'<div class="small">Notes : '+safeVal(profile.notes)+'</div>':'')+
+  '<div class="allowance-row" style="color:#dce9f6"><strong style="color:#f1f5fa">'+safeVal(profile.flight_number||'Vol non précisé')+'</strong>'+
+  '<div class="small" style="color:#c7d9ec">Adresse : '+safeVal(profile.address||'Non renseignée')+'</div>'+
+  '<div class="small" style="color:#c7d9ec">Téléphone : '+safeVal(profile.phone||'Non renseigné')+'</div>'+
+  '<div class="small" style="color:#c7d9ec">Wake-up : '+safeVal(profile.wake_time||'Non configuré')+'</div>'+
+  '<div class="small" style="color:#c7d9ec">Pick-up : '+safeVal(profile.pickup_time||'Non configuré')+'</div>'+
+  '<div class="small" style="color:#c7d9ec">Lieu du pick-up : '+safeVal(profile.pickup_place||'Non renseigné')+'</div>'+
+  (profile.notes?'<div class="small" style="color:#c7d9ec">Notes : '+safeVal(profile.notes)+'</div>':'')+
   '</div>'
  ).join(''):'<div class="allowance-empty">Aucun profil vol/hôtel associé à cette entrée A2. Les horaires, l’adresse et le pick-up restent à configurer après association.</div>';
  showSheet('<div class="label">FICHE HÔTEL · CATALOGUE A2</div>'+
@@ -1971,7 +1971,11 @@ function openHotelCatalogDetail(catalogId){
   '<div class="small">Tarifs applicables à partir du '+safeVal(entry.effective_from||'date non renseignée')+'. Source : Emirates A2 · page '+safeVal(entry.source_page||'non renseignée')+'.</div></div>'+
   '<div class="allowance-group"><h3>Informations hôtel et vols associés</h3>'+profileDetails+'</div>'+
   '<button type="button" class="secondary" id="hmBackToList">Retour à la liste des hôtels</button>');
- document.getElementById('hmBackToList')?.addEventListener('click',openHotelManager);
+ document.getElementById('hmBackToList')?.addEventListener('click',()=>{
+  if(typeof onBack==='function')onBack();
+  else if(currentRole==='admin')openHotelManager();
+  else { const sheet=document.querySelector('.sheet-overlay'); if(sheet)sheet.remove(); }
+ });
 }
 function openHotelManager(){
  if(currentRole!=='admin')return;
@@ -2132,7 +2136,7 @@ function renderHotelCatalogSearch(query){
    '<span class="city-search-result-arrow">›</span></button>'
  ).join(""):'<div class="city-search-hint">Aucun aéroport ou hôtel du catalogue A2 ne correspond à cette recherche.</div>';
  host.querySelectorAll("[data-a2-hotel-id]").forEach(button=>
-  button.addEventListener("click",()=>openHotelCatalogDetail(button.dataset.a2HotelId))
+  button.addEventListener("click",()=>openHotelCatalogDetail(button.dataset.a2HotelId,()=>renderHotelCatalogSearch(q)))
  );
 }
 function bindHotelCatalogSearch(){
