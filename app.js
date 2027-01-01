@@ -2075,7 +2075,31 @@ function layoverBetween(a,b){
 }
 function isDisplayedLayover(lay){return !!lay && lay.ms>0;}
 function isHotelLayover(lay){return !!lay && lay.ms>=20*3600000;}
-function showSheet(content){let old=document.getElementById("efpSheet");if(old)old.remove();const overlay=document.createElement("div");overlay.id="efpSheet";overlay.className="detail-overlay";overlay.innerHTML=`<div class="detail-sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div><button class="sheet-close" type="button" aria-label="Fermer">Fermer ✕</button>${content}</div>`;overlay.addEventListener("click",e=>{if(e.target===overlay||e.target.closest(".sheet-close"))overlay.remove()});document.body.appendChild(overlay);}
+function showSheet(content){
+ const previous=document.getElementById("efpSheet");if(previous)previous.remove();
+ const overlay=document.createElement("div");overlay.id="efpSheet";overlay.className="detail-overlay";
+ overlay.innerHTML=`<div class="detail-sheet" role="dialog" aria-modal="true" aria-label="Détails"><div class="sheet-grip" aria-hidden="true"></div><button class="sheet-close" type="button" aria-label="Fermer">Fermer ✕</button>${content}</div>`;
+ const sheet=overlay.querySelector(".detail-sheet");let startY=0,lastY=0,startTime=0,dragging=false;
+ const close=()=>{sheet.style.transition="transform .22s ease, opacity .22s ease";sheet.style.transform="translateY(105%)";sheet.style.opacity="0";setTimeout(()=>overlay.remove(),230);};
+ overlay.addEventListener("click",e=>{if(e.target===overlay||e.target.closest(".sheet-close"))close();});
+ sheet.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="mouse"||sheet.scrollTop>0)return;
+  if(e.target.closest("input,textarea,select,button,a,[contenteditable=true]")&&!e.target.closest(".sheet-grip"))return;
+  startY=e.clientY;lastY=startY;startTime=Date.now();dragging=true;sheet.style.transition="none";
+  try{sheet.setPointerCapture(e.pointerId)}catch(_){}
+ });
+ sheet.addEventListener("pointermove",e=>{
+  if(!dragging)return;const dy=Math.max(0,e.clientY-startY);lastY=e.clientY;
+  if(dy>0){sheet.style.transform=`translateY(${dy}px)`;sheet.style.opacity=String(Math.max(.55,1-dy/520));}
+ });
+ const finish=e=>{
+  if(!dragging)return;dragging=false;const dy=Math.max(0,e.clientY-startY),velocity=dy/Math.max(1,Date.now()-startTime);
+  if(dy>105||velocity>.65){close();return;}
+  sheet.style.transition="transform .22s ease, opacity .22s ease";sheet.style.transform="translateY(0)";sheet.style.opacity="1";
+ };
+ sheet.addEventListener("pointerup",finish);sheet.addEventListener("pointercancel",finish);
+ document.body.appendChild(overlay);
+}
 
 function flightDetailBlock(f){const dur=durationText(f.end-f.start);return `<section class="rotation-detail-flight"><div class="flight-card-top"><span class="flight-code">${f.number}</span><span class="pill">${dur} de vol</span></div><div class="route">${f.origin} → ${f.destination}</div><div class="detail-airports"><div class="airport-box"><div class="airport-code">${f.origin}</div><b>${cityName(f.origin)}</b><div class="airport-time">${airportTime(f.start,f.origin,{hour:"2-digit",minute:"2-digit",hour12:false})}</div><div class="small">${airportTime(f.start,f.origin,{day:"2-digit",month:"short",year:"numeric"})}</div><div class="small">Dubaï : ${airportTime(f.start,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div><div class="airport-box"><div class="airport-code">${f.destination}</div><b>${cityName(f.destination)}</b><div class="airport-time">${airportTime(f.end,f.destination,{hour:"2-digit",minute:"2-digit",hour12:false})}</div><div class="small">${airportTime(f.end,f.destination,{day:"2-digit",month:"short",year:"numeric"})}</div><div class="small">Dubaï : ${airportTime(f.end,"DXB",{hour:"2-digit",minute:"2-digit",hour12:false})}</div></div></div><div class="detail-timeline"><div class="detail-step"><b>Départ</b><div class="small">${f.origin} · ${airportTime(f.start,f.origin,{day:"2-digit",month:"long",hour:"2-digit",minute:"2-digit",hour12:false})}</div></div><div class="detail-step"><b>Vol ${f.number}</b><div class="small">Durée prévue : ${dur}</div><a href="${flightRadarLink(f.number)}" target="_blank" rel="noopener">Suivre sur Flightradar24 ↗</a></div><div class="detail-step"><b>Arrivée</b><div class="small">${f.destination} · ${airportTime(f.end,f.destination,{day:"2-digit",month:"long",hour:"2-digit",minute:"2-digit",hour12:false})}</div></div></div></section>`;}
 function openRotation(g){const route=rotationRoute(g),cityCode=route.find(c=>!isBase(c))||g.flights[0].destination,photo=cityPhotos[cityCode]||"";let html=`<img class="sheet-city-photo" src="${photo}" alt="Vue de ${cityName(cityCode)}" onerror="this.style.display='none'"><div class="label">FICHE DE ROTATION</div><h2 class="sheet-city-title">${cityName(cityCode)} · ${cityCode}</h2><div class="route">${route.join(" → ")}</div><div class="small">${g.flights.length} secteur(s) · aller et retour regroupés</div>`;g.flights.forEach((f,i)=>{html+=flightDetailBlock(f);const next=g.flights[i+1],lay=layoverBetween(f,next);if(isDisplayedLayover(lay)){if(isHotelLayover(lay))html+=`<button class="layover-link rotation-layover" data-rotation-lay="${i}" type="button"><strong>☾ ESCALE · ${lay.code}</strong><small>${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s) · Voir hôtel / wake-up / pick-up</small></button>`;else html+=`<div class="turnaround-note"><strong>ESCALE · ${lay.code}</strong><small>${durationText(lay.ms)} sur place · sans fiche hôtel</small></div>`;}});showSheet(html);document.querySelectorAll("[data-rotation-lay]").forEach(el=>el.addEventListener("click",()=>{const i=Number(el.dataset.rotationLay),lay=layoverBetween(g.flights[i],g.flights[i+1]);if(lay)openLayover(lay,g.flights[i+1]);}));}
