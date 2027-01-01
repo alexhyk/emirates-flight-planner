@@ -2177,6 +2177,45 @@ const FINANCE_CURRENCIES = [
 let financeRows = [];
 let financeRateCache = null;
 
+const COUNTRY_CURRENCY = {
+  AE:"AED", FR:"EUR", DE:"EUR", ES:"EUR", IT:"EUR", PT:"EUR", NL:"EUR", BE:"EUR", AT:"EUR", IE:"EUR", GR:"EUR", FI:"EUR", LU:"EUR", MT:"EUR", CY:"EUR",
+  GB:"GBP", US:"USD", CA:"CAD", AU:"AUD", NZ:"NZD", IN:"INR", PK:"PKR", BD:"BDT", LK:"LKR", NP:"NPR", JP:"JPY", CN:"CNY", KR:"KRW", SG:"SGD", MY:"MYR", TH:"THB", VN:"VND", ID:"IDR", PH:"PHP", HK:"HKD", TW:"TWD",
+  CH:"CHF", TR:"TRY", RU:"RUB", UA:"UAH", PL:"PLN", CZ:"CZK", SE:"SEK", NO:"NOK", DK:"DKK", IS:"ISK", RO:"RON", HU:"HUF", HR:"EUR", RS:"RSD", BG:"EUR", ZA:"ZAR", EG:"EGP", MA:"MAD", TN:"TND", DZ:"DZD", KE:"KES", ET:"ETB", NG:"NGN", GH:"GHS", TZ:"TZS", UG:"UGX", SN:"XOF", CI:"XOF", MU:"MUR", SC:"SCR", SA:"SAR", QA:"QAR", BH:"BHD", KW:"KWD", OM:"OMR", JO:"JOD", LB:"LBP", IL:"ILS", IR:"IRR", IQ:"IQD", AF:"AFN", MV:"MVR",
+  BR:"BRL", AR:"ARS", CL:"CLP", MX:"MXN", CO:"COP", PE:"PEN", VE:"VES", PA:"USD", CR:"CRC", CU:"CUP", DO:"DOP", JM:"JMD"
+};
+
+function currencyForLayover(layover) {
+  const code = String(layover?.airport_code || "").trim().toUpperCase();
+  if (!code) return null;
+  const catalogCurrencies = [...new Set((a2HotelCatalog || [])
+    .filter(row => String(row.iata_code || "").trim().toUpperCase() === code)
+    .map(row => String(row.currency || "").trim().toUpperCase())
+    .filter(currency => /^[A-Z]{3}$/.test(currency)))];
+  if (catalogCurrencies.length === 1) return catalogCurrencies[0];
+  const airport = airportDB[code];
+  const iso = String(airport?.isoCountry || "").trim().toUpperCase();
+  return COUNTRY_CURRENCY[iso] || null;
+}
+
+function applyLayoverExpenseCurrency() {
+  const layoverId = $("#financeLayover")?.value;
+  const currencySelect = $("#financeCurrency");
+  const rateInput = $("#financeRate");
+  const status = $("#financeRateStatus");
+  if (!currencySelect || !layoverId) return;
+  const layover = currentLayoverRows.find(row => row.id === layoverId);
+  const currency = currencyForLayover(layover);
+  if (!currency || ![...currencySelect.options].some(option => option.value === currency)) {
+    if (status) status.textContent = "Devise du pays non identifiée : sélectionne-la manuellement.";
+    return;
+  }
+  currencySelect.value = currency;
+  financeRateCache = null;
+  if (rateInput) rateInput.value = currency === "AED" ? "1" : "";
+  if (status) status.textContent = currency === "AED" ? "AED : taux fixe 1:1." : "Devise locale sélectionnée. Le taux sera récupéré à la date de dépense.";
+  updateFinanceEstimate();
+}
+
 function escapeFinanceHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -2382,6 +2421,7 @@ function bindFinancePanel() {
   }
   form.dataset.bound = "1";
   $("#financeFetchRate").addEventListener("click",handleFinanceRateFetch);
+  $("#financeLayover").addEventListener("change",applyLayoverExpenseCurrency);
   $("#financeAmount").addEventListener("input",updateFinanceEstimate);
   $("#financeRate").addEventListener("input",()=>{financeRateCache=null;updateFinanceEstimate();});
   $("#financeCurrency").addEventListener("change",()=>{financeRateCache=null;$("#financeRate").value="";$("#financeRateStatus").textContent="Clique sur « Récupérer le taux ».";updateFinanceEstimate();});
