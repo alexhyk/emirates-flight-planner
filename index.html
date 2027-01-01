@@ -486,7 +486,7 @@ input[type=email],input[type=password] {
 .adsb-live-title span{color:#65e6a2}.adsb-live-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.adsb-live-grid>div{display:flex;flex-direction:column;gap:5px}.adsb-live-grid small,.annual-flight-stats span{font-size:9px;color:var(--muted);font-weight:700}.adsb-live-grid strong{font-size:15px;color:#fff}.annual-flight-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.annual-flight-stats>div{padding:12px;border-radius:12px;background:rgba(72,217,255,.08);display:flex;flex-direction:column;gap:7px}.annual-flight-stats strong{font-size:18px;color:#48d9ff}.profile-save-option{display:flex;gap:8px;align-items:center;font-size:12px;margin:12px 0}.edit-field input[type=time]{step:300}@media(max-width:480px){.adsb-live-grid{grid-template-columns:repeat(2,1fr)}}
 
 /* V4.9.4 — simple expenses and FX panel */
-.efp-tabs{position:fixed!important;left:0;right:0;bottom:0;top:auto!important;z-index:10000;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));margin:0 auto;width:100%;max-width:760px;background:rgba(216,208,194,.97);border-top:1px solid #b9b1a4;backdrop-filter:blur(16px);box-shadow:0 -8px 24px #172d4220}
+.efp-tabs{position:fixed!important;left:0;right:0;bottom:0;top:auto!important;z-index:10000;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));margin:0 auto;width:100%;max-width:760px;background:rgba(216,208,194,.97);border-top:1px solid #b9b1a4;backdrop-filter:blur(16px);box-shadow:0 -8px 24px #172d4220}
 #appArea{padding-bottom:90px}.efp-tab{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;font-size:10px;white-space:nowrap}.efp-tab .nav-icon{font-size:19px;line-height:1}
 .calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.calendar-weekday{text-align:center;color:var(--muted);font-size:10px;font-weight:800}.calendar-day{min-height:54px;padding:5px 1px;border:1px solid #35516b;border-radius:9px;background:#102943;color:#fff;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:4px}.calendar-day.is-empty{visibility:hidden}.calendar-day.is-selected{outline:2px solid var(--gold)}.calendar-day.flight-day{border-color:#3ba8c0}.calendar-day .day-dot{font-size:9px;color:var(--cyan);font-weight:800}.calendar-detail,.profile-stat{padding:13px;border:1px solid #38536d;border-radius:13px;background:#0d2439;color:#fff;margin-top:12px}.calendar-annual{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.calendar-mini-month{padding:8px 5px;background:#102943;border:1px solid #35516b;border-radius:10px;color:#fff}.calendar-mini-month strong{display:block;color:var(--gold);font-size:11px}.calendar-mini-days{display:grid;grid-template-columns:repeat(7,1fr)}.calendar-mini-days span{font-size:8px;text-align:center;padding:3px 0}.calendar-mini-days .mini-flight{background:#1b7183;border-radius:3px}.profile-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.profile-stat{margin:0}.profile-stat span{display:block;color:var(--muted);font-size:10px;font-weight:800}.profile-stat strong{display:block;color:var(--gold);font-size:20px;margin-top:6px}
 @media(max-width:380px){.efp-tab{font-size:9px}.efp-tab .nav-icon{font-size:17px}.calendar-day{min-height:47px}}
@@ -717,6 +717,29 @@ input,textarea,select{touch-action:pan-x pan-y;-webkit-user-select:text;user-sel
 .efp-panel{animation:efpPanelIn .2s ease-out}.detail-sheet{animation:efpSheetIn .22s ease-out}@keyframes efpPanelIn{from{opacity:.82;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}@keyframes efpSheetIn{from{opacity:.75;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}.cockpit-toggle{width:100%;margin:12px 0;background:#173b60!important;color:#fff!important;padding:12px!important}.cockpit-panel{margin:0 0 12px;padding:14px;border-radius:15px;background:#0d2439;color:#fff}.cockpit-panel[hidden]{display:none}.cockpit-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.cockpit-grid>div{padding:10px;background:#183b58;border-radius:10px}.cockpit-grid span{display:block;color:#b9c9d8;font-size:9px;font-weight:800}.cockpit-grid b{display:block;color:#ffe7a3;font-size:17px;margin-top:5px}.rotation-progress{margin:14px 0;padding:13px;border:1px solid #dfe5eb;border-radius:14px;background:#fff;color:#173b60;font-size:10px}.rotation-progress-track{height:7px;background:#e8edf2;border-radius:8px;margin:9px 0;overflow:hidden}.rotation-progress-track i{display:block;height:100%;background:#4b9ddd;border-radius:8px}.rotation-progress small{color:#718096}@media(max-width:420px){.cockpit-grid b{font-size:15px}}
 /* V4.10 — operational home, sector states and complete cockpit */
 .home-event-card{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:15px 16px;border:1px solid #e8dfce;border-radius:18px;background:linear-gradient(135deg,#fffdf8,#f7f1e5);box-shadow:0 5px 16px rgba(30,42,60,.06)}.home-event-card>div{min-width:0;display:grid;gap:4px}.home-event-eyebrow{font-size:9px;letter-spacing:.12em;font-weight:850;color:#7a8492}.home-event-title{font-size:17px;color:#173b60}.home-event-detail{font-size:11px;color:#718096}.home-event-countdown{flex:0 0 auto;color:#173b60;font-size:clamp(15px,4vw,20px);font-weight:900;text-align:right}.home-event-activity{border-left:4px solid #d8aa4d}.home-event-flight{border-left:4px solid #4b9ddd}.home-event-pickup{border-left:4px solid #6b9b8a}.rotation-sector-state{margin:12px 0 -8px 18px;padding:7px 10px;border-radius:9px;font-size:10px;font-weight:850;letter-spacing:.07em}.rotation-sector-state.completed{background:#e8f5ed;color:#16824b}.rotation-sector-state.current{background:#eaf3fb;color:#246fa8;border:1px solid #b9d8ed}.rotation-sector-state.upcoming{background:#f4f1eb;color:#718096}.cockpit-weather{margin-top:10px;padding:10px 12px;border-radius:12px;background:#173b60}.cockpit-weather .flight-weather{justify-content:flex-start;margin:0}.cockpit-weather .weather-detail{color:#d2dfeb}@media(max-width:420px){.home-event-card{align-items:flex-start;flex-direction:column}.home-event-countdown{text-align:left}}
+
+/* City search and contrast corrections */
+.schedule-date,.return-arrival-date{color:#173b60!important;font-weight:750!important}
+.allowance-rate-row{color:#eef4fa!important}
+.allowance-rate-row strong{color:#ffffff!important}
+.allowance-rate-row .allowance-local-amount{color:#f2d48a!important}
+.allowance-rate-row .allowance-aed-amount{color:#7ee0ad!important}
+.city-search-title{margin:5px 0 7px;color:#173b60;font-size:23px;letter-spacing:-.04em}
+.city-search-copy{margin:0 0 15px;color:#718096;font-size:13px;line-height:1.45}
+.city-search-card input{width:100%;min-height:50px;padding:13px 15px;border:1px solid #d9e0e5;border-radius:14px;background:#fff;color:#173451;font-size:16px;outline:none}
+.city-search-card input:focus{border-color:#d8aa4d;box-shadow:0 0 0 3px #d8aa4d30}
+.city-search-results{display:grid;gap:8px;margin-top:14px}
+.city-search-result{display:flex;align-items:center;gap:11px;width:100%;padding:12px!important;border:1px solid #e6e1d8!important;border-radius:14px!important;background:#fffdf9!important;color:#173451!important;text-align:left}
+.city-search-result-icon{display:grid;place-items:center;flex:0 0 35px;height:35px;border-radius:11px;background:#f7e7bd;color:#173451;font-size:23px}
+.city-search-result-main{display:grid;gap:3px;min-width:0;flex:1}
+.city-search-result-main strong{color:#173451!important;font-size:14px}
+.city-search-result-main small{color:#718096!important;font-size:11px}
+.city-search-result-arrow{color:#d2a344;font-size:24px}
+.city-search-hint{padding:15px;border:1px dashed #d8d1c5;border-radius:13px;color:#718096;font-size:13px;line-height:1.5}
+.city-search-selected{display:grid;gap:4px;margin-top:12px;padding:12px;border-radius:12px;background:#f7f1e5;color:#173451}
+.city-search-selected strong{font-size:16px}.city-search-selected span,.city-search-selected small{font-size:11px;color:#718096}
+@media(max-width:480px){.efp-tabs{gap:1px!important;padding-left:4px!important;padding-right:4px!important}.efp-tab{font-size:9px!important}.efp-tab .nav-icon{height:23px!important}.nav-svg{width:20px;height:20px}}
+
 </style>
 </head>
 
@@ -884,7 +907,7 @@ input,textarea,select{touch-action:pan-x pan-y;-webkit-user-select:text;user-sel
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=202701011245");
+      await loadScript("app.js?v=202701011300");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
