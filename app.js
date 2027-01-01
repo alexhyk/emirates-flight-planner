@@ -1887,7 +1887,7 @@ function render(flights) {
 // =====================================================
 // V4.7.7 — HISTORIQUE DE VOL, HÔTELS PARTAGÉS & ADS-B
 // =====================================================
-function sectorKey(f){return `${f.number}|${f.origin}|${f.destination}|${new Date(f.start).toISOString()}`;}
+function sectorKey(f){return `${normalizeHotelFlightNumber(f.number)}|${f.origin}|${f.destination}|${new Date(f.start).toISOString()}`;}
 function sectorRow(f){return {roster_id:ROSTER_ID,sector_key:sectorKey(f),flight_number:f.number,origin:f.origin,destination:f.destination,start_at:new Date(f.start).toISOString(),end_at:new Date(f.end).toISOString()};}
 async function syncFlightHistory(flights){
   // V4.9 is the source of truth. The browser must never write legacy flight_history rows.
