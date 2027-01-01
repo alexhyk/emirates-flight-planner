@@ -2109,7 +2109,10 @@ async function layoverMealRateHTML(lay){
    const rateRows=[['Breakfast',a2Rate.breakfast],['Lunch',a2Rate.lunch],['Dinner',a2Rate.dinner]];
    const localTotal=rateRows.reduce((sum,[,amount])=>sum+Number(amount||0),0);
    const aedTotal=fx!==null?localTotal*fx:null;
-   return '<div class="allowance-rate-list">'+rateRows.map(([label,amount])=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span class="allowance-local-amount">'+Number(amount).toLocaleString('en-US')+' '+escapeFinanceHTML(currency)+'</span><b class="allowance-aed-amount">'+(fx!==null?(Number(amount)*fx).toFixed(2)+' AED':'Conversion indisponible')+'</b></div>').join('')+'</div><div class="allowance-meal-total"><strong>TOTAL</strong><span class="allowance-local-amount">'+localTotal.toFixed(2)+' '+escapeFinanceHTML(currency)+'</span><b class="allowance-aed-amount">'+(aedTotal!==null?aedTotal.toFixed(2)+' AED':'—')+'</b></div>';
+   const spentAED=financeRows.filter(e=>e.layover_id===lay.id&&e.status!=='cancelled').reduce((sum,e)=>sum+(e.amount_aed==null?0:Number(e.amount_aed)),0);
+   const remainingAED=aedTotal!==null?aedTotal-spentAED:null;
+   const remainingLocal=remainingAED!==null&&fx>0?remainingAED/fx:null;
+   return '<div class="allowance-rate-list">'+rateRows.map(([label,amount])=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span class="allowance-local-amount">'+Number(amount).toLocaleString('en-US')+' '+escapeFinanceHTML(currency)+'</span><b class="allowance-aed-amount">'+(fx!==null?(Number(amount)*fx).toFixed(2)+' AED':'Conversion indisponible')+'</b></div>').join('')+'</div><div class="allowance-meal-total"><strong>TOTAL</strong><span class="allowance-local-amount">'+localTotal.toFixed(2)+' '+escapeFinanceHTML(currency)+'</span><b class="allowance-aed-amount">'+(aedTotal!==null?aedTotal.toFixed(2)+' AED':'—')+'</b></div><div class="layover-expense-balance"><span>Solde après dépenses enregistrées</span><strong>'+(remainingLocal!==null?remainingLocal.toFixed(2)+' '+escapeFinanceHTML(currency):'—')+'</strong><b>'+(remainingAED!==null?remainingAED.toFixed(2)+' AED':'Conversion indisponible')+'</b></div>';
  }
  const meals=[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner']];
  const profile=findHotelProfile(lay.flightNumber,lay.code);
@@ -2325,20 +2328,24 @@ function layoverMealBalance(layoverId){
  const spentAED=expenses.reduce((sum,e)=>sum+(e.amount_aed==null?0:Number(e.amount_aed)),0);
  return {currency,localTotal,spentAED};
 }
-function updateFinanceBalancePreview(){
+async function updateFinanceBalancePreview(){
  const target=$("#financeBalancePreview");if(!target)return;
  const layoverId=$("#financeLayover")?.value;const balance=layoverMealBalance(layoverId);
  if(!balance){target.textContent="Solde restant : sélectionne une escale avec un barème A2 non ambigu.";return;}
  const expenseCurrency=$("#financeCurrency")?.value;
  const expenseRate=expenseCurrency==="AED"?1:Number($("#financeRate")?.value);
- const a2Fx=balance.currency==="AED"?1:(expenseCurrency===balance.currency&&Number.isFinite(expenseRate)&&expenseRate>0?expenseRate:null);
- if(!(a2Fx>0)){target.textContent="Solde restant : taux de conversion requis pour calculer le solde.";return;}
+ let a2Fx=balance.currency==="AED"?1:null;
+ if(!(a2Fx>0)&&expenseCurrency===balance.currency&&Number.isFinite(expenseRate)&&expenseRate>0)a2Fx=expenseRate;
+ if(!(a2Fx>0)){
+   try{const fx=await fetchStoredFinanceRate(balance.currency,$("#financeDate")?.value||dubaiDateInputValue());a2Fx=fx.rate;}
+   catch(_){target.textContent="Solde restant : taux de conversion A2 indisponible.";return;}
+ }
  const allowanceAED=balance.localTotal*a2Fx;
  const amount=Number($("#financeAmount")?.value||0);
  const newAED=amount>0&&Number.isFinite(expenseRate)&&expenseRate>0?amount*expenseRate:0;
  const remainingAED=allowanceAED-balance.spentAED-newAED;
  const remainingLocal=remainingAED/a2Fx;
- target.innerHTML='<span class="finance-balance-label">Solde après cette dépense</span><span class="finance-balance-values"><strong>'+remainingLocal.toFixed(2)+' '+safeVal(balance.currency)+'</strong><b>'+remainingAED.toFixed(2)+' AED</b></span>';
+ target.innerHTML='<span class="finance-balance-label">Solde après dépenses enregistrées'+(newAED>0?' et cette dépense':'')+'</span><span class="finance-balance-values"><strong>'+remainingLocal.toFixed(2)+' '+safeVal(balance.currency)+'</strong><b>'+remainingAED.toFixed(2)+' AED</b></span>';
 }
 function updateFinanceEstimate() {
   const amount = Number($("#financeAmount")?.value);
