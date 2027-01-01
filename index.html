@@ -713,6 +713,7 @@ button:not(.secondary):not(.efp-tab):not(.calendar-day):not(.rotation-preview-bu
 html,body{overscroll-behavior-y:contain;-webkit-text-size-adjust:100%;touch-action:pan-x pan-y}
 button,[role="button"],.efp-tab,.calendar-day,.home-hero-card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 input,textarea,select{touch-action:pan-x pan-y;-webkit-user-select:text;user-select:text}
+.calendar-week-list{display:grid;gap:5px}.calendar-week-row{width:100%;display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:8px;text-align:left;background:#102943!important;border:1px solid #35516b!important;border-radius:10px;padding:7px 8px!important;color:#fff!important;min-height:42px}.calendar-week-row.is-selected{outline:2px solid var(--gold)}.calendar-week-row.is-today .calendar-week-date{color:var(--gold)}.calendar-week-date{font-size:11px;font-weight:850;text-transform:capitalize;color:#dce7f1}.calendar-week-events{display:flex;flex-wrap:wrap;gap:4px;min-width:0}.calendar-week-chip{display:inline-flex;align-items:center;border-radius:6px;padding:4px 6px;font-size:10px;font-weight:850;line-height:1.15}.calendar-week-chip.flight{background:#164b61;color:#80e7f2}.calendar-week-chip.off{background:#173f32;color:#83dfaa}.calendar-week-chip.reserve{background:#514321;color:#f0d18a}.calendar-week-chip.leave{background:#392c52;color:#d5b9ff}.calendar-week-chip.sim{background:#203d60;color:#a8d1ff}.calendar-week-chip.tba{background:#41385e;color:#d2c3ff}.calendar-week-empty{color:#718096;font-size:11px;padding:3px}.calendar-view-switch button{min-width:0;font-size:11px!important;padding:8px 4px!important}.calendar-view-switch{gap:3px}
 </style>
 </head>
 
@@ -880,7 +881,7 @@ input,textarea,select{touch-action:pan-x pan-y;-webkit-user-select:text;user-sel
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=202701011130");
+      await loadScript("app.js?v=202701011201");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
