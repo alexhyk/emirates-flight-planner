@@ -2516,7 +2516,8 @@ function bindFinancePanel() {
       } else if(financeRateCache && financeRateCache.currency===currency &&
                 financeRateCache.expenseDate===expenseDate &&
                 Number(financeRateCache.rate)>0) {
-        rateInfo={rate:financeRateCache.rate,date:financeRateCache.rateDate,source:financeRateCache.source};\n        provider=financeRateCache.provider||provider;
+        rateInfo={rate:financeRateCache.rate,date:financeRateCache.rateDate,source:financeRateCache.source};
+        provider=financeRateCache.provider||provider;
       } else {
         try {
           const found=await fetchStoredFinanceRate(currency,expenseDate);
