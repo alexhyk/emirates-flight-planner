@@ -1972,9 +1972,9 @@ function openHotelCatalogDetail(catalogId,onBack){
   '<div class="allowance-group"><h3>Informations hôtel et vols associés</h3>'+profileDetails+'</div>'+
   '<button type="button" class="secondary" id="hmBackToList">Retour à la liste des hôtels</button>');
  document.getElementById('hmBackToList')?.addEventListener('click',()=>{
+  document.getElementById('efpSheet')?.remove();
   if(typeof onBack==='function')onBack();
   else if(currentRole==='admin')openHotelManager();
-  else { const sheet=document.querySelector('.sheet-overlay'); if(sheet)sheet.remove(); }
  });
 }
 function openHotelManager(){
