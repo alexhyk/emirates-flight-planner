@@ -2171,7 +2171,8 @@ function rotationCardHTML(g,i){const route=rotationRoute(g);const first=g.flight
 const FINANCE_CURRENCIES = [
   "AED","EUR","USD","GBP","INR","CHF","CAD","AUD","SGD","JPY",
   "CNY","HKD","THB","MYR","IDR","PHP","KRW","NZD","SAR","QAR",
-  "KWD","BHD","OMR","ZAR","TRY","EGP","MAD","TND","BRL","MXN","LKR","MUR","SCR"
+  "KWD","BHD","OMR","ZAR","TRY","EGP","MAD","TND","BRL","MXN","LKR","MUR","SCR",
+  "PKR","BDT","NPR","VND","TWD","RUB","UAH","PLN","CZK","SEK","NOK","DKK","ISK","RON","HUF","RSD","ETB","KES","TZS","UGX","GHS","XOF","JOD","LBP","ILS","IRR","IQD","AFN","MVR","ARS","CLP","COP","PEN","VES","CRC","CUP","DOP","JMD"
 ];
 
 let financeRows = [];
@@ -2206,7 +2207,11 @@ function applyLayoverExpenseCurrency() {
   const layover = currentLayoverRows.find(row => row.id === layoverId);
   const currency = currencyForLayover(layover);
   if (!currency || ![...currencySelect.options].some(option => option.value === currency)) {
+    currencySelect.value = "";
     if (status) status.textContent = "Devise du pays non identifiée : sélectionne-la manuellement.";
+    financeRateCache = null;
+    if (rateInput) rateInput.value = "";
+    updateFinanceEstimate();
     return;
   }
   currencySelect.value = currency;
