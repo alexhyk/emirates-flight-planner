@@ -2027,7 +2027,7 @@ function openHotelManager(){
   const flights=[...new Set(document.getElementById('hmFlights').value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean))];
   if(!/^[A-Z]{3}$/.test(destination)){alert('Saisis un code IATA de trois lettres.');return;}
   if(!hotel){alert('Le nom de l’hôtel est obligatoire.');return;}
-  if(!flights.length||flights.some(x=>!x.startsWith('EK')||!/^[0-9]{1,4}$/.test(x.slice(2))){alert('Saisis au moins un numéro de vol EK valide, séparés par des virgules.');return;}
+  if(!flights.length||flights.some(x=>!x.startsWith('EK')||!/^[0-9]{1,4}$/.test(x.slice(2)))){alert('Saisis au moins un numéro de vol EK valide, séparés par des virgules.');return;}
   const button=document.getElementById('hmSave');button.disabled=true;button.textContent='Enregistrement…';
   for(const flight of flights){
    const {error}=await sb.rpc('save_flight_hotel_profile',{p_roster_id:ROSTER_ID,p_flight_number:flight,p_destination:destination,p_hotel_name:hotel,p_address:document.getElementById('hmAddress').value,p_phone:document.getElementById('hmPhone').value,p_wake_time:null,p_pickup_time:null,p_pickup_place:'',p_notes:document.getElementById('hmNotes').value,p_change_reason:'manual_hotel_registration'});
