@@ -2155,7 +2155,7 @@ async function openLayover(lay,next){
     p_phone:document.getElementById('hotelPhone').value,
     p_wake_time:wake||null,
     p_pickup_time:pickup||null,
-    p_pickup_place:document.getElementById('pickupPlace').value,
+    p_pickup_place:null,
     p_notes:document.getElementById('hotelNotes').value,
     p_change_reason:'updated_from_titou_finder_web'
   });
