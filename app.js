@@ -1978,7 +1978,7 @@ function hotelValues(row){return {hotel:row?.hotel_name||'',address:row?.address
 function timeSelectHTML(id,value,readonly){
  const current=String(value||'').trim();
  const options=['<option value="">— Sélectionner —</option>'];
- if(current&&!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(current))options.push('<option value="'+safeVal(current)+'" selected>'+safeVal(current)+' · valeur existante</option>');
+ if(current&&!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(current))options.push('<option value="'+safeVal(current)+'" selected>'+safeVal(current)+' · valeur existante</option>');
  for(let hour=0;hour<24;hour++)for(let minute=0;minute<60;minute+=5){const time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');options.push('<option value="'+time+'"'+(time===current?' selected':'')+'>'+time+'</option>');}
  return '<select id="'+id+'" '+(readonly?'disabled':'')+'>'+options.join('')+'</select>';
 }
