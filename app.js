@@ -2039,7 +2039,7 @@ function openHotelManager(){
 async function loadHotelData(){
   const [profiles,catalog,selections]=await Promise.all([
     sb.from('flight_hotel_profiles').select('id,roster_id,flight_number,destination,hotel_name,address,phone,wake_time,pickup_time,pickup_place,notes,current_version,updated_at').eq('roster_id',ROSTER_ID),
-    sb.from('a2_hotel_catalog').select('id,country,city_label,hotel_name,iata_code,currency,breakfast,lunch,dinner,effective_from').order('iata_code').order('effective_from',{ascending:false}),
+    sb.from('a2_hotel_catalog').select('id,country,city_label,hotel_name,iata_code,currency,breakfast,lunch,dinner,effective_from,source_page').order('iata_code').order('effective_from',{ascending:false}),
     sb.from('a2_hotel_selections').select('flight_number,destination,catalog_id').eq('roster_id',ROSTER_ID)
   ]);
   if(profiles.error) throw profiles.error;
