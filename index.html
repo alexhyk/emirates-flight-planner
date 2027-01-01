@@ -514,6 +514,12 @@ input[type=email],input[type=password] {
 .detail-sheet{touch-action:pan-y;overscroll-behavior:contain;will-change:transform,opacity}
 .detail-sheet .sheet-grip{touch-action:none;cursor:grab;width:54px;height:6px;margin:0 auto 15px}
 .detail-overlay{touch-action:pan-y}
+
+
+/* V4.9.6 — detail sheets fully framed above the fixed navigation */
+.detail-overlay{align-items:center!important;padding:calc(env(safe-area-inset-top,0px) + 14px) 0 calc(env(safe-area-inset-bottom,0px) + 112px)!important;box-sizing:border-box}
+.detail-sheet{max-height:100%!important;min-height:0;border-radius:25px!important;margin:0 12px 0!important;padding:22px 18px calc(38px + env(safe-area-inset-bottom,0px))!important;overscroll-behavior:contain;scroll-padding-bottom:28px}
+@media(max-width:480px){.detail-sheet{margin:0 12px!important;padding:22px 14px calc(42px + env(safe-area-inset-bottom,0px))!important}}
 </style>
 </head>
 
