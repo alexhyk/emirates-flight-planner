@@ -1937,20 +1937,97 @@ function findHotelProfile(flightNumber,destination){
   if(exact)return exact;
   return cityHotelProfiles[hotelProfileKey('*',destination)]||null;
 }
+function hotelNameKey(value){
+ return String(value||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+}
+function hotelProfilesForCatalog(entry){
+ const target=hotelNameKey(entry.hotel_name);
+ return Object.values(cityHotelProfiles).filter(profile=>
+  String(profile.destination||'').toUpperCase()===String(entry.iata_code||'').toUpperCase() &&
+  target && hotelNameKey(profile.hotel_name)===target
+ );
+}
+function openHotelCatalogDetail(catalogId){
+ const entry=a2HotelCatalog.find(item=>item.id===catalogId);
+ if(!entry)return;
+ const profiles=hotelProfilesForCatalog(entry);
+ const allowance=['breakfast','lunch','dinner'].map(key=>
+  '<div class="allowance-row"><strong>'+({breakfast:'Petit-déjeuner',lunch:'Déjeuner',dinner:'Dîner'}[key])+'</strong><div class="small">'+safeVal(entry[key]??'—')+' '+safeVal(entry.currency||'')+'</div></div>'
+ ).join('');
+ const profileDetails=profiles.length?profiles.map(profile=>
+  '<div class="allowance-row"><strong>'+safeVal(profile.flight_number||'Vol non précisé')+'</strong>'+
+  '<div class="small">Adresse : '+safeVal(profile.address||'Non renseignée')+'</div>'+
+  '<div class="small">Téléphone : '+safeVal(profile.phone||'Non renseigné')+'</div>'+
+  '<div class="small">Wake-up : '+safeVal(profile.wake_time||'Non configuré')+'</div>'+
+  '<div class="small">Pick-up : '+safeVal(profile.pickup_time||'Non configuré')+'</div>'+
+  '<div class="small">Lieu du pick-up : '+safeVal(profile.pickup_place||'Non renseigné')+'</div>'+
+  (profile.notes?'<div class="small">Notes : '+safeVal(profile.notes)+'</div>':'')+
+  '</div>'
+ ).join(''):'<div class="allowance-empty">Aucun profil vol/hôtel associé à cette entrée A2. Les horaires, l’adresse et le pick-up restent à configurer après association.</div>';
+ showSheet('<div class="label">FICHE HÔTEL · CATALOGUE A2</div>'+
+  '<h2 style="color:var(--gold)">'+safeVal(entry.hotel_name||entry.city_label||'Hôtel')+'</h2>'+
+  '<div class="small">'+safeVal(entry.iata_code)+' · '+safeVal(entry.city_label||'')+' · '+safeVal(entry.country||'')+'</div>'+
+  '<div class="allowance-group"><h3>Indemnités repas A2</h3>'+allowance+
+  '<div class="small">Tarifs applicables à partir du '+safeVal(entry.effective_from||'date non renseignée')+'. Source : Emirates A2 · page '+safeVal(entry.source_page||'non renseignée')+'.</div></div>'+
+  '<div class="allowance-group"><h3>Informations hôtel et vols associés</h3>'+profileDetails+'</div>'+
+  '<button type="button" class="secondary" id="hmBackToList">Retour à la liste des hôtels</button>');
+ document.getElementById('hmBackToList')?.addEventListener('click',openHotelManager);
+}
 function openHotelManager(){
  if(currentRole!=='admin')return;
  const rows=Object.values(cityHotelProfiles);
  const grouped=new Map();
- rows.forEach(r=>{const k=(r.destination||'')+'|'+(r.hotel_name||'');if(!grouped.has(k))grouped.set(k,{destination:r.destination,hotel:r.hotel_name,flights:[]});grouped.get(k).flights.push(r.flight_number);});
- const list=[...grouped.values()].sort((a,b)=>a.destination.localeCompare(b.destination)).map(r=>'<div class="allowance-row"><strong>'+safeVal(r.destination)+' · '+safeVal(r.hotel||'Hôtel par défaut')+'</strong><div class="small">Vol(s) : '+safeVal(r.flights.join(', '))+'</div></div>').join('');
- showSheet('<div class="label">ADMIN · RÉFÉRENTIEL HÔTELS</div><h2 style="color:var(--gold)">Ajouter un hôtel</h2><div class="small">Associe un hôtel à une destination et à un ou plusieurs numéros de vol. Sépare les numéros par une virgule. Un profil distinct sera conservé pour chaque association.</div><div class="edit-field"><label>Destination (code IATA)</label><input id="hmDestination" maxlength="3" placeholder="BRU"></div><div class="edit-field"><label>Nom de l’hôtel</label><input id="hmHotel" placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Numéro(s) de vol</label><input id="hmFlights" placeholder="EK181, EK183"></div><div class="edit-field"><label>Adresse</label><input id="hmAddress" placeholder="Adresse de l’hôtel"></div><div class="edit-field"><label>Téléphone</label><input id="hmPhone" placeholder="Téléphone"></div><div class="edit-field"><label>Notes</label><textarea id="hmNotes" placeholder="Informations complémentaires"></textarea></div><button id="hmSave" type="button">Enregistrer l’hôtel et ses associations</button><div class="allowance-group"><h3>Profils déjà enregistrés</h3>'+(list||'<div class="allowance-empty">Aucun profil hôtel enregistré.</div>')+'</div>');
+ rows.forEach(r=>{
+  const k=(r.destination||'')+'|'+hotelNameKey(r.hotel_name);
+  if(!grouped.has(k))grouped.set(k,{destination:r.destination,hotel:r.hotel_name,profiles:[]});
+  grouped.get(k).profiles.push(r);
+ });
+ const catalogList=(a2HotelCatalog||[]).slice().sort((a,b)=>
+  String(a.iata_code||'').localeCompare(String(b.iata_code||''))||
+  String(a.hotel_name||a.city_label||'').localeCompare(String(b.hotel_name||b.city_label||''))
+ ).map(entry=>{
+  const profiles=hotelProfilesForCatalog(entry);
+  const flights=[...new Set(profiles.map(p=>p.flight_number).filter(Boolean))];
+  return '<button type="button" class="allowance-row" data-hotel-catalog-id="'+safeVal(entry.id)+'" style="width:100%;text-align:left;cursor:pointer">'+
+   '<strong>'+safeVal(entry.iata_code)+' · '+safeVal(entry.hotel_name||entry.city_label||'Hôtel non renseigné')+'</strong>'+
+   '<div class="small">'+safeVal(entry.city_label||'')+' · '+safeVal(entry.country||'')+'</div>'+
+   '<div class="small">Vol(s) : '+safeVal(flights.length?flights.join(', '):'Non associé(s)')+'</div>'+
+   '<div class="small">Indemnités A2 : '+safeVal(entry.currency||'')+' · '+safeVal(entry.breakfast??'—')+' / '+safeVal(entry.lunch??'—')+' / '+safeVal(entry.dinner??'—')+'</div>'+
+   '<div class="small" style="color:var(--gold)">Toucher pour consulter la fiche complète ›</div></button>';
+ }).join('');
+ const catalogMatchedKeys=new Set((a2HotelCatalog||[]).flatMap(entry=>
+  hotelProfilesForCatalog(entry).map(p=>(p.destination||'')+'|'+hotelNameKey(p.hotel_name))
+ ));
+ const unmatched=[...grouped.values()].filter(g=>!catalogMatchedKeys.has((g.destination||'')+'|'+hotelNameKey(g.hotel)))
+  .sort((a,b)=>String(a.destination).localeCompare(String(b.destination)))
+  .map(g=>'<div class="allowance-row"><strong>'+safeVal(g.destination)+' · '+safeVal(g.hotel||'Hôtel par défaut')+'</strong>'+
+   '<div class="small">Vol(s) : '+safeVal(g.profiles.map(p=>p.flight_number).join(', '))+'</div>'+
+   '<div class="small">Profil existant · non rapproché automatiquement du catalogue A2</div></div>').join('');
+ const unmatchedCount=[...grouped.values()].filter(g=>!catalogMatchedKeys.has((g.destination||'')+'|'+hotelNameKey(g.hotel))).length;
+ showSheet('<div class="label">ADMIN · RÉFÉRENTIEL HÔTELS</div>'+
+  '<h2 style="color:var(--gold)">Ajouter un hôtel</h2>'+
+  '<div class="small">Associe un hôtel à une destination et à un ou plusieurs numéros de vol. Les entrées A2 ci-dessous sont consultables ; aucune association de vol n’est créée automatiquement.</div>'+
+  '<div class="edit-field"><label>Destination (code IATA)</label><input id="hmDestination" maxlength="3" placeholder="BRU"></div>'+
+  '<div class="edit-field"><label>Nom de l’hôtel</label><input id="hmHotel" placeholder="Nom de l’hôtel"></div>'+
+  '<div class="edit-field"><label>Numéro(s) de vol</label><input id="hmFlights" placeholder="EK181, EK183"></div>'+
+  '<div class="edit-field"><label>Adresse</label><input id="hmAddress" placeholder="Adresse de l’hôtel"></div>'+
+  '<div class="edit-field"><label>Téléphone</label><input id="hmPhone" placeholder="Téléphone"></div>'+
+  '<div class="edit-field"><label>Notes</label><textarea id="hmNotes" placeholder="Informations complémentaires"></textarea></div>'+
+  '<button id="hmSave" type="button">Enregistrer l’hôtel et ses associations</button>'+
+  '<div class="allowance-group"><h3>Profils hôtels enregistrés · '+(a2HotelCatalog||[]).length+' entrées A2</h3>'+
+  (catalogList||'<div class="allowance-empty">Catalogue A2 indisponible.</div>')+
+  (unmatched?'<h3>Autres profils enregistrés · '+unmatchedCount+'</h3>'+unmatched:'')+
+  '</div>');
+ document.querySelectorAll('[data-hotel-catalog-id]').forEach(button=>
+  button.addEventListener('click',()=>openHotelCatalogDetail(button.dataset.hotelCatalogId))
+ );
  document.getElementById('hmSave').onclick=async()=>{
   const destination=document.getElementById('hmDestination').value.trim().toUpperCase();
   const hotel=document.getElementById('hmHotel').value.trim();
   const flights=[...new Set(document.getElementById('hmFlights').value.split(',').map(x=>x.trim().toUpperCase()).filter(Boolean))];
   if(!/^[A-Z]{3}$/.test(destination)){alert('Saisis un code IATA de trois lettres.');return;}
   if(!hotel){alert('Le nom de l’hôtel est obligatoire.');return;}
-  if(!flights.length||flights.some(x=>!/^EK\d{1,4}$/.test(x))){alert('Saisis au moins un numéro de vol EK valide, séparés par des virgules.');return;}
+  if(!flights.length||flights.some(x=>!/^EK\\d{1,4}$/.test(x))){alert('Saisis au moins un numéro de vol EK valide, séparés par des virgules.');return;}
   const button=document.getElementById('hmSave');button.disabled=true;button.textContent='Enregistrement…';
   for(const flight of flights){
    const {error}=await sb.rpc('save_flight_hotel_profile',{p_roster_id:ROSTER_ID,p_flight_number:flight,p_destination:destination,p_hotel_name:hotel,p_address:document.getElementById('hmAddress').value,p_phone:document.getElementById('hmPhone').value,p_wake_time:null,p_pickup_time:null,p_pickup_place:'',p_notes:document.getElementById('hmNotes').value,p_change_reason:'manual_hotel_registration'});
