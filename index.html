@@ -652,18 +652,19 @@ input[type=email],input[type=password] {
 
   async function startApp() {
     try {
+      if (status) status.textContent = "Chargement des services sécurisés…";
       try {
-        await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+        await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js");
       } catch (firstError) {
         console.warn("Premier CDN Supabase indisponible, essai du CDN de secours.", firstError);
-        await loadScript("https://unpkg.com/@supabase/supabase-js@2");
+        await loadScript("https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js");
       }
 
       if (!window.supabase || typeof window.supabase.createClient !== "function") {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=202701010720");
+      await loadScript("app.js?v=202701010730");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
