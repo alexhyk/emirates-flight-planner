@@ -618,12 +618,29 @@ input[type=email],input[type=password] {
     }
   }
 
-  function loadScript(url) {
+  function loadScript(url, timeoutMs = 15000) {
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        script.remove();
+        reject(new Error("Délai dépassé pendant le chargement : " + url));
+      }, timeoutMs);
       script.src = url;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("Échec du chargement : " + url));
+      script.onload = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error("Échec du chargement : " + url));
+      };
       document.head.appendChild(script);
     });
   }
@@ -646,7 +663,7 @@ input[type=email],input[type=password] {
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=4961");
+      await loadScript("app.js?v=202701010720");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
