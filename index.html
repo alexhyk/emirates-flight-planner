@@ -740,6 +740,19 @@ input,textarea,select{touch-action:pan-x pan-y;-webkit-user-select:text;user-sel
 .city-search-selected strong{font-size:16px}.city-search-selected span,.city-search-selected small{font-size:11px;color:#718096}
 @media(max-width:480px){.efp-tabs{gap:1px!important;padding-left:4px!important;padding-right:4px!important}.efp-tab{font-size:9px!important}.efp-tab .nav-icon{height:23px!important}.nav-svg{width:20px;height:20px}}
 
+
+/* Calendar week: light roster surface, green OFF and tappable flight details */
+.calendar-week-row{background:#f1f5f7!important;border:1px solid #dce5eb!important;color:#173451!important;box-shadow:0 2px 7px rgba(25,49,72,.05)!important}
+.calendar-week-date{color:#29445e!important}
+.calendar-week-row.is-today .calendar-week-date{color:#a8791d!important}
+.calendar-week-chip.off,.calendar-week-chip.activity-off{background:#dff0e5!important;color:#16824b!important}
+.calendar-week-chip.flight{background:#dff1f4!important;color:#17677a!important}
+.calendar-week-chip.reserve{background:#fff0ce!important;color:#8f691d!important}
+.calendar-week-chip.leave{background:#ece4f8!important;color:#7655a8!important}
+.calendar-week-chip.sim{background:#dce9f8!important;color:#376ea8!important}
+.calendar-event-flight{cursor:pointer;border-radius:12px;padding-left:8px;padding-right:8px;transition:background .15s ease}
+.calendar-event-flight:active{background:#edf4f8}
+.calendar-event-flight:focus-visible{outline:2px solid #d5a94f;outline-offset:2px}
 </style>
 </head>
 
@@ -907,7 +920,7 @@ input,textarea,select{touch-action:pan-x pan-y;-webkit-user-select:text;user-sel
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=202701011333");
+      await loadScript("app.js?v=202701011334");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
