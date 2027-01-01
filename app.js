@@ -2444,7 +2444,7 @@ async function handleFinanceRateFetch() {
   status.textContent = "Recherche du taux…";
   try {
     const found = await fetchStoredFinanceRate(currency,date);
-    financeRateCache = { currency, expenseDate:date, rate:found.rate, rateDate:found.date, source:found.source };
+    financeRateCache = { currency, expenseDate:date, rate:found.rate, rateDate:found.date, source:found.source, provider:found.provider };
     rateInput.value = String(found.rate);
     status.textContent = `${found.provider} · cours du ${found.date}`;
   } catch (err) {
@@ -2498,7 +2498,7 @@ function bindFinancePanel() {
       } else if(financeRateCache && financeRateCache.currency===currency &&
                 financeRateCache.expenseDate===expenseDate &&
                 Number(financeRateCache.rate)>0) {
-        rateInfo={rate:financeRateCache.rate,date:financeRateCache.rateDate,source:financeRateCache.source};
+        rateInfo={rate:financeRateCache.rate,date:financeRateCache.rateDate,source:financeRateCache.source};\n        provider=financeRateCache.provider||provider;
       } else {
         try {
           const found=await fetchStoredFinanceRate(currency,expenseDate);
