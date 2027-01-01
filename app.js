@@ -1947,10 +1947,21 @@ function hotelProfilesForCatalog(entry){
   target && hotelNameKey(profile.hotel_name)===target
  );
 }
-function openHotelCatalogDetail(catalogId,onBack){
+async function openHotelCatalogDetail(catalogId,onBack){
  const entry=a2HotelCatalog.find(item=>item.id===catalogId);
  if(!entry)return;
  const profiles=hotelProfilesForCatalog(entry);
+ const currency=String(entry.currency||'').trim().toUpperCase();
+ const localTotal=['breakfast','lunch','dinner'].reduce((sum,key)=>sum+(Number(entry[key])||0),0);
+ let fx=currency==='AED'?1:null;
+ if(currency&&currency!=='AED'&&entry.effective_from){
+  try{
+   const {data:fxRows,error:fxError}=await sb.from('exchange_rates').select('rate,rate_date,provider').eq('base_currency',currency).eq('quote_currency','AED').lte('rate_date',entry.effective_from).order('rate_date',{ascending:false}).limit(1);
+   if(!fxError&&fxRows?.length)fx=Number(fxRows[0].rate);
+  }catch(_){fx=null;}
+ }
+ const aedTotal=fx!==null&&Number.isFinite(fx)?localTotal*fx:null;
+ const totalBlock='<div class="allowance-meal-total" style="margin-top:12px;padding:14px;border-radius:12px;background:#1a354e;color:#f1f5fa;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center"><strong style="color:#f1f5fa">TOTAL REPAS</strong><span style="color:#f1f5fa;font-weight:750;text-align:right">'+localTotal.toFixed(2)+' '+safeVal(currency||'Devise inconnue')+'</span><span style="color:#c7d9ec">Équivalent en AED</span><b style="color:#e9c879;text-align:right">'+(aedTotal===null?'Taux de change indisponible':aedTotal.toFixed(2)+' AED')+'</b></div>';
  const allowance=['breakfast','lunch','dinner'].map(key=>
   '<div class="allowance-row" style="color:#dce9f6"><strong style="color:#f1f5fa">'+({breakfast:'Petit-déjeuner',lunch:'Déjeuner',dinner:'Dîner'}[key])+'</strong><div class="small" style="color:#c7d9ec">'+safeVal(entry[key]??'—')+' '+safeVal(entry.currency||'')+'</div></div>'
  ).join('');
@@ -1968,7 +1979,7 @@ function openHotelCatalogDetail(catalogId,onBack){
   '<h2 style="color:var(--gold)">'+safeVal(entry.hotel_name||entry.city_label||'Hôtel')+'</h2>'+
   '<div class="small">'+safeVal(entry.iata_code)+' · '+safeVal(entry.city_label||'')+' · '+safeVal(entry.country||'')+'</div>'+
   '<div class="allowance-group"><h3>Indemnités repas A2</h3>'+allowance+
-  '<div class="small">Tarifs applicables à partir du '+safeVal(entry.effective_from||'date non renseignée')+'. Source : Emirates A2 · page '+safeVal(entry.source_page||'non renseignée')+'.</div></div>'+
+  '<div class="small">Tarifs applicables à partir du '+safeVal(entry.effective_from||'date non renseignée')+'. Source : Emirates A2 · page '+safeVal(entry.source_page||'non renseignée')+'.</div>'+totalBlock+'</div>'+
   '<div class="allowance-group"><h3>Informations hôtel et vols associés</h3>'+profileDetails+'</div>'+
   '<button type="button" class="secondary" id="hmBackToList">Retour à la liste des hôtels</button>');
  document.getElementById('hmBackToList')?.addEventListener('click',()=>{
