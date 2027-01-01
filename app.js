@@ -2306,33 +2306,33 @@ function financePanelHTML() {
 
 function layoverMealBalance(layoverId){
  const lay=currentLayoverRows.find(x=>x.id===layoverId);if(!lay)return null;
- const start=String(lay.arrival_at||'').slice(0,10),end=String(lay.departure_at||'').slice(0,10);
- const meals=currentAllowanceRows.filter(r=>r.destination===lay.airport_code&&['breakfast','lunch','dinner'].includes(r.allowance_type)&&r.calculation_status!=='rejected'&&r.local_service_date>=start&&r.local_service_date<=end);
- const known=meals.filter(r=>r.amount_aed!=null);
- if(!known.length)return null;
- const allowanceAED=known.reduce((sum,r)=>sum+Number(r.amount_aed||0),0);
- const localCurrencies=[...new Set(known.map(r=>String(r.original_currency||'').trim().toUpperCase()).filter(Boolean))];
- const localTotal=localCurrencies.length===1&&known.every(r=>r.original_amount!=null)?known.reduce((sum,r)=>sum+Number(r.original_amount||0),0):null;
+ const code=String(lay.airport_code||'').toUpperCase();
+ const flight=lay.flight_number||'';
+ const entries=a2EntriesForDestination(code);
+ const selected=selectedA2Hotel(flight,code);
+ const a2=selected|| (entries.length===1?entries[0]:null);
+ if(!a2)return null;
+ const currency=String(a2.currency||'').trim().toUpperCase();
+ const localTotal=['breakfast','lunch','dinner'].reduce((sum,key)=>sum+Number(a2[key]||0),0);
+ if(!currency||!(localTotal>0))return null;
  const expenses=financeRows.filter(e=>e.layover_id===layoverId&&e.status!=='cancelled');
  const spentAED=expenses.reduce((sum,e)=>sum+(e.amount_aed==null?0:Number(e.amount_aed)),0);
- return {currency:localCurrencies.length===1?localCurrencies[0]:null,localTotal,allowanceAED,spentAED,remainingAED:allowanceAED-spentAED};
+ return {currency,localTotal,spentAED};
 }
 function updateFinanceBalancePreview(){
  const target=$("#financeBalancePreview");if(!target)return;
  const layoverId=$("#financeLayover")?.value;const balance=layoverMealBalance(layoverId);
- if(!balance){target.textContent="Solde restant : indemnités calculées indisponibles pour cette escale.";return;}
- const amount=Number($("#financeAmount")?.value||0),currency=$("#financeCurrency")?.value;
- const rate=currency==="AED"?1:Number($("#financeRate")?.value);
- const newAED=amount>0&&Number.isFinite(rate)&&rate>0?amount*rate:0;
- const remaining=balance.remainingAED-newAED;
- let localText="";
- if(balance.currency&&balance.localTotal!=null&&currency===balance.currency&&Number.isFinite(rate)&&rate>0){
-   localText=" · "+(remaining/rate).toFixed(2)+" "+balance.currency;
- }else if(balance.currency&&balance.localTotal!=null){
-   const allowanceRate=balance.localTotal>0?balance.allowanceAED/balance.localTotal:null;
-   if(allowanceRate>0)localText=" · "+(remaining/allowanceRate).toFixed(2)+" "+balance.currency;
- }
- target.textContent="Solde restant après dépense : "+remaining.toFixed(2)+" AED"+localText;
+ if(!balance){target.textContent="Solde restant : sélectionne une escale avec un barème A2 non ambigu.";return;}
+ const expenseCurrency=$("#financeCurrency")?.value;
+ const expenseRate=expenseCurrency==="AED"?1:Number($("#financeRate")?.value);
+ const a2Fx=balance.currency==="AED"?1:(expenseCurrency===balance.currency&&Number.isFinite(expenseRate)&&expenseRate>0?expenseRate:null);
+ if(!(a2Fx>0)){target.textContent="Solde restant : taux de conversion requis pour calculer le solde.";return;}
+ const allowanceAED=balance.localTotal*a2Fx;
+ const amount=Number($("#financeAmount")?.value||0);
+ const newAED=amount>0&&Number.isFinite(expenseRate)&&expenseRate>0?amount*expenseRate:0;
+ const remainingAED=allowanceAED-balance.spentAED-newAED;
+ const remainingLocal=remainingAED/a2Fx;
+ target.textContent="Solde après cette dépense : "+remainingLocal.toFixed(2)+" "+balance.currency+" · "+remainingAED.toFixed(2)+" AED";
 }
 function updateFinanceEstimate() {
   const amount = Number($("#financeAmount")?.value);
