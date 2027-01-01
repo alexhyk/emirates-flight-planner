@@ -2776,6 +2776,12 @@ function bindCalendar(){
  host.querySelectorAll("[data-cal-day]").forEach(b=>b.addEventListener("click",()=>{let [y,m,d]=b.dataset.calDay.split("-").map(Number);calendarSelectedDate=new Date(y,m-1,d);bindCalendar()}));
 }
 function selectAppTab(tab){
+ const openSheet=document.getElementById("efpSheet");
+ if(openSheet){
+  const sheet=openSheet.querySelector(".detail-sheet");
+  if(sheet){sheet.style.transition="transform .18s ease, opacity .18s ease";sheet.style.transform="translateY(105%)";sheet.style.opacity="0";}
+  setTimeout(()=>openSheet.remove(),190);
+ }
  const c=$("#content");c.querySelectorAll("[data-tab]").forEach(b=>{let on=b.dataset.tab===tab;b.classList.toggle("is-active",on);b.setAttribute("aria-selected",String(on))});
  c.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("is-active",p.dataset.panel===tab));
  const globe=$("#globeSection");if(globe)globe.style.display=tab==="globe"?"block":"none";
