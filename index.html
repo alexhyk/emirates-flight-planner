@@ -775,6 +775,10 @@ input,textarea,select{touch-action:pan-x pan-y;-webkit-user-select:text;user-sel
 .efp-tab[data-tab="stops"].is-active{background:#dff0e5!important;border-color:#9bc9aa!important;color:#16784a!important}
 .efp-tab[data-tab="stops"].is-active .nav-svg{stroke:#16784a!important}
 @media(max-width:480px){.detail-overlay{padding:10px!important}.detail-sheet{max-height:calc(100dvh - 20px)!important;max-height:calc(100vh - 20px)!important;padding:13px 13px 20px!important;border-radius:22px!important}.detail-sheet .rotation-detail-flight{margin:12px 0!important;padding:13px!important}.detail-sheet .detail-airports{gap:8px!important}.detail-sheet .airport-box{padding:10px!important}.detail-sheet .airport-code{font-size:25px!important}}
+
+/* V4.9 — live countdowns for report time and leave home */
+.time-countdown-chip{display:inline-block;margin:5px 0 7px;padding:6px 10px;border-radius:999px;background:#e2f0fb;border:1px solid #d2e6f7;color:#2678b5!important;font-size:13px;font-weight:850;line-height:1.2;white-space:nowrap}
+.prep-countdown-chip{display:inline-block!important;margin-top:7px!important;padding:5px 8px;border-radius:999px;background:#e2f0fb;border:1px solid #d2e6f7;color:#2678b5!important;font-size:11px!important;font-weight:850!important;letter-spacing:0!important;line-height:1.2}
 </style>
 </head>
 
@@ -942,7 +946,7 @@ input,textarea,select{touch-action:pan-x pan-y;-webkit-user-select:text;user-sel
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=202701011725");
+      await loadScript("app.js?v=202701011740");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
