@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - prelaunch-review-20261231
+      - Staging
   pull_request:
     branches:
       - Staging
