@@ -3054,11 +3054,11 @@ async function fetchV49Roster(){
 }
 
 async function fetchRosterActivities(){
- const {data:latestImport,error:importError}=await sb.from('roster_imports').select('id').eq('roster_id',ROSTER_ID).order('started_at',{ascending:false}).limit(1).maybeSingle();
+ const {data:latestImport,error:importError}=await sb.from('roster_imports').select('id').eq('roster_id',ROSTER_ID).eq('status','applied').order('started_at',{ascending:false}).limit(1).maybeSingle();
  if(importError)throw importError;if(!latestImport?.id)return [];
  const {data,error}=await sb.from('roster_import_staging').select('event_type,classification_status,raw_payload,normalized_payload,source_event_id').eq('import_id',latestImport.id).eq('classification_status','accepted').neq('event_type','flight');
  if(error)throw error;
- return (data||[]).map(row=>{const raw=row.raw_payload||{},norm=row.normalized_payload||{},start=new Date(raw.event_start_utc||raw.start_utc||""),end=new Date(raw.event_end_utc||raw.end_utc||"");if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)return null;const dayKeys=[];let cursor=calendarKey(start),finish=calendarKey(new Date(end.getTime()-1)),guard=0;while(cursor<=finish&&guard++<70){dayKeys.push(cursor);const [yy,mm,dd]=cursor.split("-").map(Number);cursor=calendarKey(new Date(Date.UTC(yy,mm-1,dd+1,8)));}return {id:row.source_event_id,type:norm.activity_type||row.event_type,title:raw.title||norm.activity_type||row.event_type,location:raw.location||"",start,end,dayKeys};}).filter(Boolean);
+ return (data||[]).map(row=>{const raw=row.raw_payload||{},norm=row.normalized_payload||{},start=new Date(raw.event_start_utc||raw.start_utc||""),end=new Date(raw.event_end_utc||raw.end_utc||"");if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)return null;const dayKeys=[];let cursor=calendarKey(start),guard=0,dayCount=Math.max(1,Math.round((end.getTime()-start.getTime())/86400000));while(guard++<Math.min(dayCount,70)){dayKeys.push(cursor);const [yy,mm,dd]=cursor.split("-").map(Number);cursor=calendarKey(new Date(Date.UTC(yy,mm-1,dd+1,8)));}return {id:row.source_event_id,type:norm.activity_type||row.event_type,title:raw.title||norm.activity_type||row.event_type,location:raw.location||"",start,end,dayKeys};}).filter(Boolean);
 }
 async function loadSharedRoster(){
   if(!currentUser)return;
