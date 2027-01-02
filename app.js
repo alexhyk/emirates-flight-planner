@@ -2109,13 +2109,13 @@ async function loadHotelData(){
 }
 function hotelValues(row){
  // Postgres time columns are returned as HH:MM:SS; HTML time selects require HH:MM.
- const hhmm=value=>{const raw=String(value||'').trim();const match=/^([01]\\d|2[0-3]):([0-5]\\d)(?::[0-5]\\d(?:\\.\\d+)?)?$/.exec(raw);return match?match[1]+':'+match[2]:'';};
+ const hhmm=value=>{const raw=String(value||'').trim();const match=/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/.exec(raw);return match?match[1]+':'+match[2]:'';};
  return {hotel:row?.hotel_name||'',address:row?.address||'',phone:row?.phone||'',wake:hhmm(row?.wake_time),pickup:hhmm(row?.pickup_time),pickupPlace:row?.pickup_place||'',notes:row?.notes||''};
 }
 function pickupOneHourAfter(wake){const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(wake||''));if(!m)return '';const total=(Number(m[1])*60+Number(m[2])+60)%1440;return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');}
 function timeSelectHTML(id,value,readonly){
  const raw=String(value||'').trim();
- const match=/^([01][0-9]|2[0-3]):([0-5][0-9])(?::[0-5][0-9](?:\\.[0-9]+)?)?$/.exec(raw);
+ const match=/^([01][0-9]|2[0-3]):([0-5][0-9])(?::[0-5][0-9](?:\.[0-9]+)?)?$/.exec(raw);
  const current=match?match[1]+':'+match[2]:raw;
  const valid=/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(current);
  const selected=valid?current:'12:00';
