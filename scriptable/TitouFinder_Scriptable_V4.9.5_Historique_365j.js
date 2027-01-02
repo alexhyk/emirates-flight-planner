@@ -7,7 +7,7 @@
  * Does not replace rosters.payload.ics.
  */
 
-const SCRIPT_VERSION = "4.9.5-history-365d";
+const SCRIPT_VERSION = "4.9.5.1-history-365d-timezones";
 const SUPABASE_URL = "https://fbcuuzacxofipqaopvly.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_D02dijbqalPmSDgBmEpH3Q_BLuLKYwW";
 const ROSTER_ID = "4703f245-1873-4e9d-8642-4f1dd8b3c549";
@@ -200,14 +200,17 @@ const Parser = globalThis.CrewPulseParserV3;
 
 const CalendarAdapter = globalThis.CrewPulseCalendarAdapterV3;
 
-// Verified IATA → IANA airport time zones currently covered by this build.
+// IATA → IANA airport time zones covered by this build, including roster history destinations.
 const AIRPORT_TIME_ZONES = {
   DXB: "Asia/Dubai", DWC: "Asia/Dubai",
   CMN: "Africa/Casablanca", CDG: "Europe/Paris",
   BOM: "Asia/Kolkata", MXP: "Europe/Rome",
   LOS: "Africa/Lagos", EZE: "America/Argentina/Buenos_Aires",
   GIG: "America/Sao_Paulo", NRT: "Asia/Tokyo",
-  BCN: "Europe/Madrid", MEX: "America/Mexico_City"
+  BCN: "Europe/Madrid", MEX: "America/Mexico_City",
+  SIN: "Asia/Singapore", SYD: "Australia/Sydney", AKL: "Pacific/Auckland",
+  LHE: "Asia/Karachi", ISB: "Asia/Karachi", FRA: "Europe/Berlin",
+  NLU: "America/Mexico_City"
 };
 
 function zonedParts(date, timeZone) {
