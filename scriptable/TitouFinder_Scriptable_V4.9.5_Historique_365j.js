@@ -210,7 +210,10 @@ const AIRPORT_TIME_ZONES = {
   BCN: "Europe/Madrid", MEX: "America/Mexico_City",
   SIN: "Asia/Singapore", SYD: "Australia/Sydney", AKL: "Pacific/Auckland",
   LHE: "Asia/Karachi", ISB: "Asia/Karachi", FRA: "Europe/Berlin",
-  NLU: "America/Mexico_City"
+  NLU: "America/Mexico_City", IAH: "America/Chicago",
+  MAD: "Europe/Madrid", ZAZ: "Europe/Madrid",
+  MLE: "Indian/Maldives", CCU: "Asia/Kolkata",
+  CPT: "Africa/Johannesburg"
 };
 
 function zonedParts(date, timeZone) {
