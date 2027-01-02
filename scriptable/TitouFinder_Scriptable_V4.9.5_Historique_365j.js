@@ -216,7 +216,10 @@ const AIRPORT_TIME_ZONES = {
   CPT: "Africa/Johannesburg",
   JNB: "Africa/Johannesburg", NBO: "Africa/Nairobi",
   DEL: "Asia/Kolkata", HAN: "Asia/Ho_Chi_Minh",
-  GVA: "Europe/Zurich", DAC: "Asia/Dhaka"
+  GVA: "Europe/Zurich", DAC: "Asia/Dhaka",
+  HKG: "Asia/Hong_Kong", KWI: "Asia/Kuwait",
+  KHI: "Asia/Karachi", HYD: "Asia/Kolkata",
+  DME: "Europe/Moscow", SEZ: "Indian/Mahe"
 };
 
 function zonedParts(date, timeZone) {
