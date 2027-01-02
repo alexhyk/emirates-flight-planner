@@ -43,6 +43,7 @@ let layoverOverrides = {};
 let currentLayoverRows = [];
 let currentRotationRows = [];
 let currentSectorRows = [];
+let currentHistoricalSectorRows = [];
 let currentAllowanceRows = [];
 let adsbTimer = null;
 let adsbCurrent = null;
@@ -1895,25 +1896,26 @@ async function syncFlightHistory(flights){
   return;
 }
 async function loadFlightHistory(){
-  // Only sectors confirmed as completed contribute to flown-hour statistics.
-  // Planned sectors are deliberately excluded; duplicate source fingerprints count once.
+  // Historical imports are isolated from roster rotations. Current completed_auto
+  // sectors remain a fallback/source of truth; fingerprints deduplicate overlap.
   const seen=new Set();
-  flightHistory=(currentSectorRows||[])
-    .filter(x=>x.status==='completed_auto')
-    .map(x=>({
-      sector_key:x.source_fingerprint||x.id,
-      flight_number:x.flight_number,
-      origin:x.origin,
-      destination:x.destination,
-      start_at:x.scheduled_departure_utc,
-      end_at:x.scheduled_arrival_utc
-    }))
-    .filter(x=>{
-      if(!x.sector_key||seen.has(x.sector_key))return false;
-      seen.add(x.sector_key);
-      const start=new Date(x.start_at).getTime(),end=new Date(x.end_at).getTime();
-      return Number.isFinite(start)&&Number.isFinite(end)&&end>start;
-    });
+  const candidates=[
+    ...(currentHistoricalSectorRows||[]),
+    ...(currentSectorRows||[]).filter(x=>x.status==='completed_auto')
+  ];
+  flightHistory=candidates.map(x=>({
+    sector_key:x.source_fingerprint||x.id,
+    flight_number:x.flight_number,
+    origin:x.origin,
+    destination:x.destination,
+    start_at:x.scheduled_departure_utc,
+    end_at:x.scheduled_arrival_utc
+  })).filter(x=>{
+    if(!x.sector_key||seen.has(x.sector_key))return false;
+    seen.add(x.sector_key);
+    const start=new Date(x.start_at).getTime(),end=new Date(x.end_at).getTime();
+    return Number.isFinite(start)&&Number.isFinite(end)&&end>start;
+  });
 }
 function flightMinutesBetween(from,to){
   const start=from.getTime(),end=to.getTime();
@@ -3206,6 +3208,7 @@ function subscribeToRosterChanges() {
     .on('postgres_changes',{event:'*',schema:'public',table:'roster_imports',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'flight_rotations',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'layovers',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
+    .on('postgres_changes',{event:'*',schema:'public',table:'flight_sector_history',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'flight_hotel_profiles',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'allowances',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
     .on('postgres_changes',{event:'*',schema:'public',table:'expenses',filter:`roster_id=eq.${ROSTER_ID}`},refresh)
@@ -3213,7 +3216,7 @@ function subscribeToRosterChanges() {
 }
 
 async function fetchV49Roster(){
-  const [sectorResult,rotationResult,layoverResult]=await Promise.all([
+  const [sectorResult,rotationResult,layoverResult,historyResult]=await Promise.all([
     sb.from('flight_sectors')
       .select('id,roster_id,rotation_id,current_version,flight_number,origin,destination,scheduled_departure_utc,scheduled_arrival_utc,origin_timezone,destination_timezone,status,source_event_id,source_fingerprint,needs_admin_review')
       .eq('roster_id',ROSTER_ID)
@@ -3227,12 +3230,20 @@ async function fetchV49Roster(){
     sb.from('layovers')
       .select('id,roster_id,airport_code,flight_number,from_sector_id,to_sector_id,arrival_at,departure_at')
       .eq('roster_id',ROSTER_ID)
-      .order('arrival_at',{ascending:true})
+      .order('arrival_at',{ascending:true}),
+    sb.from('flight_sector_history')
+      .select('id,roster_id,source_fingerprint,flight_number,origin,destination,scheduled_departure_utc,scheduled_arrival_utc,origin_timezone,destination_timezone')
+      .eq('roster_id',ROSTER_ID)
+      .gte('scheduled_departure_utc',new Date(Date.now()-365*24*60*60*1000).toISOString())
+      .lte('scheduled_arrival_utc',new Date().toISOString())
+      .order('scheduled_departure_utc',{ascending:true})
   ]);
   if(sectorResult.error)throw sectorResult.error;
   if(rotationResult.error)throw rotationResult.error;
   if(layoverResult.error)throw layoverResult.error;
+  if(historyResult.error)throw historyResult.error;
   currentSectorRows=sectorResult.data||[];
+  currentHistoricalSectorRows=historyResult.data||[];
   currentRotationRows=rotationResult.data||[];
   currentLayoverRows=layoverResult.data||[];
   const rotationsById=new Map(currentRotationRows.map(r=>[r.id,r]));
