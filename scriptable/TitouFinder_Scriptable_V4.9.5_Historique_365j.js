@@ -213,7 +213,10 @@ const AIRPORT_TIME_ZONES = {
   NLU: "America/Mexico_City", IAH: "America/Chicago",
   MAD: "Europe/Madrid", ZAZ: "Europe/Madrid",
   MLE: "Indian/Maldives", CCU: "Asia/Kolkata",
-  CPT: "Africa/Johannesburg"
+  CPT: "Africa/Johannesburg",
+  JNB: "Africa/Johannesburg", NBO: "Africa/Nairobi",
+  DEL: "Asia/Kolkata", HAN: "Asia/Ho_Chi_Minh",
+  GVA: "Europe/Zurich", DAC: "Asia/Dhaka"
 };
 
 function zonedParts(date, timeZone) {
