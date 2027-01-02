@@ -219,7 +219,9 @@ const AIRPORT_TIME_ZONES = {
   GVA: "Europe/Zurich", DAC: "Asia/Dhaka",
   HKG: "Asia/Hong_Kong", KWI: "Asia/Kuwait",
   KHI: "Asia/Karachi", HYD: "Asia/Kolkata",
-  DME: "Europe/Moscow", SEZ: "Indian/Mahe"
+  DME: "Europe/Moscow", SEZ: "Indian/Mahe",
+  HKT: "Asia/Bangkok", MIA: "America/New_York",
+  BRU: "Europe/Brussels"
 };
 
 function zonedParts(date, timeZone) {
