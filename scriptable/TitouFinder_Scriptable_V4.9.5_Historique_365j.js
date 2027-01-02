@@ -7,13 +7,14 @@
  * Does not replace rosters.payload.ics.
  */
 
-const SCRIPT_VERSION = "4.9.4-staging-integrated";
+const SCRIPT_VERSION = "4.9.5-history-365d";
 const SUPABASE_URL = "https://fbcuuzacxofipqaopvly.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_D02dijbqalPmSDgBmEpH3Q_BLuLKYwW";
 const ROSTER_ID = "4703f245-1873-4e9d-8642-4f1dd8b3c549";
 const CALENDAR_NAME = "Emirates";
 const KEYCHAIN_KEY = "efp_v2_supabase_session";
 const BUSINESS_TIME_ZONE = "Asia/Dubai";
+const LOOKBACK_DAYS = 365;
 const LOOKAHEAD_DAYS = 50;
 
 // Embedded CrewPulse parser and timezone conversion routines adapted from V3.
@@ -294,11 +295,15 @@ function makeWindow(now) {
   const startDate = isoDateInDubai(now);
   const endDateInclusive = addDaysToIsoDate(startDate, LOOKAHEAD_DAYS);
   const endDateExclusive = addDaysToIsoDate(startDate, LOOKAHEAD_DAYS + 1);
+  const historyStartDate = addDaysToIsoDate(startDate, -LOOKBACK_DAYS);
   return {
     startDate,
     endDateInclusive,
-    start: dubaiMidnightUtc(startDate),
-    endExclusive: dubaiMidnightUtc(endDateExclusive)
+    historyStartDate,
+    start: dubaiMidnightUtc(historyStartDate),
+    endExclusive: dubaiMidnightUtc(endDateExclusive),
+    rosterStart: dubaiMidnightUtc(startDate),
+    rosterEndExclusive: dubaiMidnightUtc(endDateExclusive)
   };
 }
 
@@ -592,7 +597,8 @@ function formatPreview(events, envelope, window) {
     text:
       "Version : " + SCRIPT_VERSION + "\n" +
       "Calendrier : " + CALENDAR_NAME + "\n" +
-      "Fenêtre Dubaï : " + window.startDate + " → " + window.endDateInclusive + "\n\n" +
+      "Lecture calendrier : " + window.historyStartDate + " → " + window.endDateInclusive + " (J−365 → J+50)\n" +
+      "Import roster : " + window.startDate + " → " + window.endDateInclusive + "\n\n" +
       "Événements : " + stats.total + "\n" +
       "Vols : " + stats.flight + " (" + stats.sectors + " secteurs)\n" +
       "Day off : " + stats.day_off + "\n" +
@@ -631,12 +637,36 @@ async function sync() {
   const selected = rawEvents
     .filter(event => eventOverlapsWindow(event, window.start, window.endExclusive))
     .sort((a, b) => a.startDate - b.startDate);
-
-  if (!selected.length) {
-    throw new Error("Aucun événement dans Emirates pour la fenêtre Dubai J à J+50. Import interrompu pour protéger le roster.");
+  const normalizedAll = selected.map(event => normalizeCalendarEvent(event, calendar.title));
+  const normalized = normalizedAll.filter(event => {
+    const start = new Date(event.startUtc), end = new Date(event.endUtc);
+    return start < window.rosterEndExclusive && end > window.rosterStart;
+  });
+  if (!normalized.length) {
+    throw new Error("Aucun événement dans Emirates pour l'import roster Dubai J à J+50. Import interrompu pour protéger le roster.");
   }
-
-  const normalized = selected.map(event => normalizeCalendarEvent(event, calendar.title));
+  const historyCutoff = Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000;
+  const historySectors = [];
+  for (const event of normalizedAll) {
+    if (!event.parsed || event.parsed.kind !== "flight_event") continue;
+    event.parsed.sectors.forEach((sector, index) => {
+      const dep = sector.departureLocal, arr = sector.arrivalLocal;
+      if (!dep.utc || !arr.utc || dep.conversionStatus !== "ok" || arr.conversionStatus !== "ok") return;
+      const depMs = new Date(dep.utc).getTime(), arrMs = new Date(arr.utc).getTime();
+      if (depMs >= historyCutoff && arrMs <= Date.now() && arrMs > depMs) {
+        const sourceEventId = event.sourceId || event.identifier || event.calendarItemExternalIdentifier;
+        const fingerprint = "cp_" + stableHash([sourceEventId + ":sector:" + (index + 1), sector.flightNumber, sector.origin, sector.destination, dep.utc, arr.utc, dep.timeZone, arr.timeZone].join("|"));
+        historySectors.push({
+          source_fingerprint: fingerprint,
+          source_event_id: String(sourceEventId || ""),
+          flight_number: String(sector.flightNumber || ""),
+          origin: String(sector.origin || ""), destination: String(sector.destination || ""),
+          scheduled_departure_utc: dep.utc, scheduled_arrival_utc: arr.utc,
+          origin_timezone: dep.timeZone, destination_timezone: arr.timeZone
+        });
+      }
+    });
+  }
   const missingIds = normalized.filter(e => !e.sourceId).length;
   if (missingIds) {
     throw new Error(missingIds + " événement(s) sans identifiant source stable. Import interrompu pour éviter les doublons.");
@@ -644,7 +674,7 @@ async function sync() {
 
   // Build envelope and validate all flight conversions before asking for upload.
   const envelope = buildImportEnvelope(normalized, calendar.title);
-  const flightEvents = normalized.filter(e => e.parsed && e.parsed.kind === "flight_event");
+  const flightEvents = normalizedAll.filter(e => e.parsed && e.parsed.kind === "flight_event");
   const invalidFlightWarnings = [];
   for (const event of flightEvents) {
     for (const sector of event.parsed.sectors) {
@@ -669,6 +699,7 @@ async function sync() {
   }
 
   const preview = formatPreview(normalized, envelope, window);
+  preview.text += "\nHistorique réalisé J−365 → J : " + historySectors.length + " secteur(s) détecté(s).";
   const confirm = new Alert();
   confirm.title = "Prévisualisation — Titou Finder V4.9.4";
   confirm.message = preview.text;
@@ -704,7 +735,8 @@ async function sync() {
     "Roster Staging : " + ROSTER_ID + "\n" +
     "Événements : " + envelope.length + "\n" +
     "Secteurs : " + preview.stats.sectors + "\n" +
-    "Fenêtre : " + window.startDate + " → " + window.endDateInclusive + "\n\n" +
+    "Fenêtre calendrier : " + window.historyStartDate + " → " + window.endDateInclusive + "\n" +
+    "Fenêtre roster : " + window.startDate + " → " + window.endDateInclusive + "\n\n" +
     "Les données seront envoyées à import_roster_atomic_with_reconciliation.\n" +
     "L'import est atomique. Les réconciliations ne seront lancées que si l'import est appliqué.\n\n" +
     "Confirmer l'envoi ?";
@@ -713,6 +745,14 @@ async function sync() {
   if (await finalConfirm.present() !== 0) return "Import annulé. Aucune donnée envoyée.";
 
   const session = await getSession();
+  let historyResult = { processed: 0, inserted: 0, updated: 0 };
+  if (historySectors.length) {
+    historyResult = await requestJson(SUPABASE_URL + "/rest/v1/rpc/import_flight_sector_history", "POST", {
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + session.access_token,
+      "Content-Type": "application/json"
+    }, { p_roster_id: ROSTER_ID, p_sectors: historySectors });
+  }
   const idempotencyKey = makeIdempotencyKey(window, envelope);
   const rpcUrl = SUPABASE_URL + "/rest/v1/rpc/import_roster_atomic_with_reconciliation";
   const result = await requestJson(rpcUrl, "POST", {
@@ -743,7 +783,8 @@ async function sync() {
   }
 
   return (
-    "Import V4.9.4 terminé.\n\n" +
+    "Import V4.9.5 terminé.\n\n" +
+    "Historique J−365 → J : " + (historyResult.processed || 0) + " traité(s), " + (historyResult.inserted || 0) + " ajouté(s), " + (historyResult.updated || 0) + " actualisé(s).\n" +
     "Statut : " + r.import_status + (r.replayed ? " (rejeu idempotent)" : "") + "\n" +
     "Événements acceptés : " + r.accepted_events + "\n" +
     "Secteurs acceptés : " + r.accepted_sectors + "\n" +
