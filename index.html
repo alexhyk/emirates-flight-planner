@@ -1264,7 +1264,7 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=20270102-rotation-flight-total-v7");
+      await loadScript("app.js?v=20270102-rotation-header-style-v8");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
@@ -1356,6 +1356,42 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
     padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))!important;
     scroll-margin-bottom:calc(190px + env(safe-area-inset-bottom,0px));
   }
+}
+</style>
+<style>
+/* V4.18 — Match rotation summary with sector route and duration chips */
+.detail-sheet .rotation-detail-route.rotation-route-line{
+ display:flex!important;
+ align-items:center!important;
+ flex-wrap:wrap!important;
+ gap:5px!important;
+ margin:8px 0 7px!important;
+ line-height:1.2!important;
+}
+.detail-sheet .rotation-detail-route .rotation-airport-code{
+ min-height:0!important;
+ padding:5px 10px!important;
+ border-radius:10px!important;
+ font-size:clamp(20px,5.2vw,25px)!important;
+ line-height:1.15!important;
+}
+.detail-sheet .rotation-detail-route .rotation-airport-code.is-base{background:#193653!important;color:#fff!important}
+.detail-sheet .rotation-detail-route .rotation-airport-code.is-destination{background:#d71920!important;color:#fff!important}
+.detail-sheet .rotation-detail-route .rotation-route-arrow{font-size:clamp(22px,5.5vw,27px)!important;margin:0 1px!important}
+.detail-sheet .rotation-total-flight-time{
+ display:inline-flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ margin:2px 0 10px!important;
+ padding:8px 15px!important;
+ border-radius:999px!important;
+ background:#dff2fb!important;
+ border:1px solid #cce8f5!important;
+ color:#176f91!important;
+ font-size:clamp(17px,4.5vw,21px)!important;
+ font-weight:900!important;
+ line-height:1.2!important;
+ letter-spacing:-.02em!important;
 }
 </style>
 </body>
