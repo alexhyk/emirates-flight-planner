@@ -2321,6 +2321,9 @@ async function layoverMealRateHTML(lay){
  const currencies=[...new Set(valid.map(({row})=>String(row.local_currency||'').trim()).filter(Boolean))];const localTotal=currencies.length===1&&valid.every(({row})=>row.local_amount!=null)?valid.reduce((sum,{row})=>sum+Number(row.local_amount),0):null;const aedTotal=valid.every(({row})=>row.amount_aed!=null)?valid.reduce((sum,{row})=>sum+Number(row.amount_aed),0):null;return '<div class="allowance-intro">Barème repas configuré · '+serviceDate+'</div><div class="allowance-rate-list">'+valid.map(({label,row})=>'<div class="allowance-rate-row"><strong>'+label+'</strong><span>'+Number(row.local_amount).toFixed(2)+' '+escapeFinanceHTML(String(row.local_currency).trim())+'</span><b>'+(row.amount_aed==null?'Taux AED indisponible':Number(row.amount_aed).toFixed(2)+' AED')+'</b></div>').join('')+'</div><div class="allowance-meal-total"><strong>TOTAL</strong><span>'+(localTotal==null?'—':localTotal.toFixed(2)+' '+escapeFinanceHTML(currencies[0]))+'</span><b>'+(aedTotal==null?'—':aedTotal.toFixed(2)+' AED')+'</b></div>';
 }
 async function openLayover(lay,next){
+ // Always refresh the hotel profile from Supabase before rendering the form.
+ // This prevents a stale in-memory profile from falling back to 12:00.
+ await loadHotelData();
  const flightNumber=lay.flightNumber||next?.number||'';
  const key=hotelProfileKey(flightNumber,lay.code);
  const profile=findHotelProfile(flightNumber,lay.code)||{};
@@ -2375,7 +2378,12 @@ async function openLayover(lay,next){
   });
   button.disabled=false;
   if(error){button.textContent='Réessayer';alert('Enregistrement impossible : '+error.message);return;}
-  await loadHotelData();button.textContent='Enregistré ✓';
+  await loadHotelData();
+  const savedProfile=findHotelProfile(flightNumber,lay.code);
+  const savedWake=String(savedProfile?.wake_time||'').slice(0,5);
+  const savedPickup=String(savedProfile?.pickup_time||'').slice(0,5);
+  if(savedWake!==wake||savedPickup!==pickup){button.textContent='Vérification impossible';alert('Supabase ne confirme pas les horaires enregistrés. Wake-up attendu : '+wake+' · Pick-up attendu : '+pickup+' · Valeurs relues : '+(savedWake||'vide')+' / '+(savedPickup||'vide')+'.');return;}
+  button.textContent='Enregistré ✓';
  };
 }
 function airportRouteMarkup(route,extraClass=""){
