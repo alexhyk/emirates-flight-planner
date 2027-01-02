@@ -1,6 +1,6 @@
 
 /*
- * TITOU FINDER V4.9.4 — SCRIPTABLE STAGING INTEGRATED
+ * TITOU FINDER V4.9.5 — SCRIPTABLE STAGING INTEGRATED
  * Fusion V2 (Supabase Auth + Keychain) et V3 (CrewPulse + UTC).
  * Manual run, preview and explicit confirmation.
  * Writes only through import_roster_atomic_with_reconciliation.
@@ -701,7 +701,7 @@ async function sync() {
   const preview = formatPreview(normalized, envelope, window);
   preview.text += "\nHistorique réalisé J−365 → J : " + historySectors.length + " secteur(s) détecté(s).";
   const confirm = new Alert();
-  confirm.title = "Prévisualisation — Titou Finder V4.9.4";
+  confirm.title = "Prévisualisation — Titou Finder V4.9.5";
   confirm.message = preview.text;
   confirm.addAction("Voir les heures UTC");
   confirm.addCancelAction("Annuler");
@@ -730,7 +730,7 @@ async function sync() {
   if (await detail.present() !== 0) return "Import annulé après contrôle UTC. Aucune donnée envoyée.";
 
   const finalConfirm = new Alert();
-  finalConfirm.title = "Confirmer l'import V4.9.4";
+  finalConfirm.title = "Confirmer l'import V4.9.5";
   finalConfirm.message =
     "Roster Staging : " + ROSTER_ID + "\n" +
     "Événements : " + envelope.length + "\n" +
@@ -805,7 +805,7 @@ async function sync() {
 try {
   const message = await sync();
   const alert = new Alert();
-  alert.title = "Titou Finder V4.9.4";
+  alert.title = "Titou Finder V4.9.5";
   alert.message = message;
   alert.addAction("OK");
   await alert.present();
