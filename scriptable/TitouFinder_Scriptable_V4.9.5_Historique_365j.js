@@ -748,12 +748,15 @@ async function sync() {
   finalConfirm.message =
     "Roster Staging : " + ROSTER_ID + "\n" +
     "Événements : " + envelope.length + "\n" +
-    "Secteurs : " + preview.stats.sectors + "\n" +
+    "Secteurs roster J → J+50 : " + preview.stats.sectors + "\n" +
+    "Secteurs historiques J−365 → J : " + historySectors.length + "\n" +
     "Fenêtre calendrier : " + window.historyStartDate + " → " + window.endDateInclusive + "\n" +
     "Fenêtre roster : " + window.startDate + " → " + window.endDateInclusive + "\n\n" +
-    "Les données seront envoyées à import_roster_atomic_with_reconciliation.\n" +
-    "L'import est atomique. Les réconciliations ne seront lancées que si l'import est appliqué.\n\n" +
-    "Confirmer l'envoi ?";
+    "OPÉRATION 1 — Historique : " + historySectors.length + " secteur(s) envoyés à import_flight_sector_history.\n" +
+    "Stockage indépendant, dédoublonné, sans réconciliation des rotations ni des escales.\n\n" +
+    "OPÉRATION 2 — Roster : " + preview.stats.sectors + " secteur(s) envoyés à import_roster_atomic_with_reconciliation.\n" +
+    "Import atomique ; réconciliations du roster uniquement si l'import est appliqué.\n\n" +
+    "Les deux opérations seront exécutées séparément. Confirmer l'envoi ?";
   finalConfirm.addAction("Importer dans Staging");
   finalConfirm.addCancelAction("Annuler");
   if (await finalConfirm.present() !== 0) return "Import annulé. Aucune donnée envoyée.";
