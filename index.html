@@ -1264,7 +1264,7 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=20270102-rotation-header-clean-v9");
+      await loadScript("app.js?v=20270102-rotation-sheet-bottom-v10");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
@@ -1392,6 +1392,23 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
  font-weight:900!important;
  line-height:1.2!important;
  letter-spacing:-.02em!important;
+}
+</style>
+<style>
+/* V4.19 — Reserve the fixed navigation height inside the rotation sheet */
+@media(max-width:600px){
+  .detail-overlay{
+    padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;
+  }
+  .detail-sheet{
+    box-sizing:border-box!important;
+    padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important;
+    scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important;
+    overscroll-behavior-y:contain!important;
+  }
+  .detail-sheet .rotation-hours-panel{
+    margin-bottom:18px!important;
+  }
 }
 </style>
 </body>
