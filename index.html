@@ -1264,7 +1264,7 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
         throw new Error("La bibliothèque Supabase n'a pas pu être initialisée.");
       }
 
-      await loadScript("app.js?v=20270102-sector-colors-v5");
+      await loadScript("app.js?v=20270102-layout-bottom-v6");
     } catch (error) {
       console.error("Erreur au démarrage de Titou Finder :", error);
       showStartupError(
@@ -1341,6 +1341,21 @@ input[type=email],input[type=password],.edit-field input,.edit-field select,.edi
 .detail-sheet .rotation-sector-route .airport-route-arrow{
   font-size:clamp(20px,5.2vw,25px)!important;
   margin:0 2px!important;
+}
+</style>
+<style>
+/* V4.17 — Keep the bottom of long mobile pages clear of fixed navigation */
+@media(max-width:600px){
+  main{
+    padding-bottom:calc(220px + env(safe-area-inset-bottom,0px))!important;
+  }
+  #appArea{
+    padding-bottom:calc(220px + env(safe-area-inset-bottom,0px))!important;
+  }
+  .efp-panel.is-active{
+    padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))!important;
+    scroll-margin-bottom:calc(190px + env(safe-area-inset-bottom,0px));
+  }
 }
 </style>
 </body>
