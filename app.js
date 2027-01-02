@@ -2084,7 +2084,11 @@ function openHotelManager(){
    const {error}=await sb.rpc('save_flight_hotel_profile',{p_roster_id:ROSTER_ID,p_flight_number:flight,p_destination:destination,p_hotel_name:hotel,p_address:document.getElementById('hmAddress').value,p_phone:document.getElementById('hmPhone').value,p_wake_time:null,p_pickup_time:null,p_pickup_place:'',p_notes:document.getElementById('hmNotes').value,p_change_reason:'manual_hotel_registration'});
    if(error){button.disabled=false;button.textContent='Réessayer';alert('Erreur pour '+flight+' : '+error.message);return;}
   }
-  await loadHotelData();button.textContent='Enregistré ✓';setTimeout(()=>openHotelManager(),250);
+  await loadHotelData();
+  const saved=cityHotelProfiles[hotelProfileKey(flightNumber,lay.code)];
+  const savedWake=String(saved?.wake_time||'').slice(0,5),savedPickup=String(saved?.pickup_time||'').slice(0,5);
+  if(savedWake!==wake||savedPickup!==pickup){button.textContent='Vérification impossible';alert('Le profil a été envoyé, mais la relecture Supabase ne confirme pas les horaires. Réessaie et vérifie la connexion.');return;}
+  button.textContent='Enregistré ✓';setTimeout(()=>openHotelManager(),250);
  };
 }
 async function loadHotelData(){
@@ -2104,6 +2108,7 @@ async function loadHotelData(){
   layoverOverrides={};
 }
 function hotelValues(row){return {hotel:row?.hotel_name||'',address:row?.address||'',phone:row?.phone||'',wake:row?.wake_time||'',pickup:row?.pickup_time||'',pickupPlace:row?.pickup_place||'',notes:row?.notes||''};}
+function pickupOneHourAfter(wake){const m=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(wake||''));if(!m)return '';const total=(Number(m[1])*60+Number(m[2])+60)%1440;return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');}
 function timeSelectHTML(id,value,readonly){
  const current=String(value||'').trim();
  const valid=/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(current);
@@ -2320,12 +2325,21 @@ async function openLayover(lay,next){
  const key=hotelProfileKey(flightNumber,lay.code);
  const profile=findHotelProfile(flightNumber,lay.code)||{};
  const v=hotelValues(profile);
+ // Pickup is always derived from the saved wake-up time: wake-up + 60 minutes.
+ v.wake=v.wake||'12:00';
+ v.pickup=pickupOneHourAfter(v.wake);
  const editable=currentRole==='admin';
  const ro=editable?'':'disabled';
  const a2Entries=a2EntriesForDestination(lay.code);
  const chosenA2=selectedA2Hotel(flightNumber,lay.code);
  const a2Selector=a2Entries.length>1?'<div class="edit-field"><label>Hôtel A2 · '+safeVal(lay.code)+'</label><select id="a2HotelChoice" '+(editable?'':'disabled')+'>'+(chosenA2?'':'<option value="" selected disabled>Choisir un hôtel</option>')+a2Entries.map(x=>'<option value="'+safeVal(x.id)+'" '+(chosenA2?.id===x.id?'selected':'')+'>'+safeVal(x.hotel_name||x.city_label)+' · '+safeVal(x.currency)+' · '+safeVal(x.effective_from)+'</option>').join('')+'</select><div class="small">Choix mémorisé pour ce numéro de vol et cette destination.</div></div>':'';
  showSheet(`<div class="label">DÉTAILS DE L’ESCALE</div><h2 style="color:var(--gold)">${cityName(lay.code)} · ${lay.code}</h2><div class="route">${durationText(lay.ms)} sur place · ${nightCount(lay.ms)} nuit(s)</div><div class="small">Secteur de référence : ${safeVal(flightNumber||'—')}</div><div class="card"><div class="label">HÔTEL & TRANSPORT ${editable?'· MODIFIABLE':'· LECTURE SEULE'}</div>${a2Selector}<div class="edit-field"><label>Nom de l’hôtel</label><input id="hotelName" value="${safeVal(v.hotel)}" ${ro} placeholder="Nom de l’hôtel"></div><div class="edit-field"><label>Adresse</label><input id="hotelAddress" value="${safeVal(v.address)}" ${ro} placeholder="Adresse de l’hôtel"></div><div class="edit-field"><label>Téléphone de l’hôtel</label><input id="hotelPhone" value="${safeVal(v.phone)}" ${ro} placeholder="Téléphone"></div><div class="edit-grid"><div class="edit-field"><label>Wake-up call</label>${timeSelectHTML('wakeTime',v.wake,!editable)}</div><div class="edit-field"><label>Heure du pick-up</label>${timeSelectHTML('pickupTime',v.pickup,!editable)}</div></div><div class="edit-field"><label>Lieu du pick-up</label><input id="pickupPlace" value="${safeVal(v.pickupPlace)}" ${ro} placeholder="Lobby, entrée équipage…"></div><div class="edit-field"><label>Notes</label><textarea id="hotelNotes" ${ro}>${safeVal(v.notes)}</textarea></div>${editable?`<button id="saveLayover" type="button" style="margin-top:12px">Enregistrer le profil hôtel</button>`:''}</div><section class="card allowance-panel layover-allowance-panel"><div class="label">ALLOWANCES · CETTE ESCALE</div>${allowanceSectionHTML(layoverAllowanceRows(lay),'Aucune indemnité calculée pour cette escale à ce jour.')}<div class="allowance-group"><h3>Barème des repas</h3><div id="layoverMealRates" class="allowance-empty">Chargement des tarifs et conversion AED…</div></div></section>`);
+ const wakeSelect=document.getElementById('wakeTime');
+ const pickupSelect=document.getElementById('pickupTime');
+ if(wakeSelect&&pickupSelect&&editable){
+  pickupSelect.disabled=true;
+  wakeSelect.addEventListener('change',()=>{pickupSelect.value=pickupOneHourAfter(wakeSelect.value);});
+ }
  const a2Choice=document.getElementById('a2HotelChoice');
  if(a2Choice&&editable){
   a2Choice.onchange=async()=>{
@@ -2341,8 +2355,8 @@ async function openLayover(lay,next){
  const mealRateTarget=document.getElementById('layoverMealRates');if(mealRateTarget){try{mealRateTarget.outerHTML=await layoverMealRateHTML(lay);}catch(err){mealRateTarget.textContent='Impossible de charger les tarifs : '+err.message;}}
  if(!editable)return;
  document.getElementById('saveLayover').onclick=async()=>{
-  const wake=document.getElementById('wakeTime').value,pickup=document.getElementById('pickupTime').value;
-  if([wake,pickup].some(t=>t&&!/^[0-2]\d:[0-5]\d$/.test(t)||t&&!['00','05','10','15','20','25','30','35','40','45','50','55'].includes(t.slice(3)))){alert('Les minutes doivent être sélectionnées par pas de 5 minutes.');return;}
+  const wake=document.getElementById('wakeTime').value,pickup=pickupOneHourAfter(wake);
+  if(!/^([01]\d|2[0-3]):(00|05|10|15|20|25|30|35|40|45|50|55)$/.test(wake)){alert('Sélectionne une heure de wake-up valide, par pas de 5 minutes.');return;}
   const hotelName=document.getElementById('hotelName').value.trim();
   if(!hotelName){alert('Le nom de l’hôtel est obligatoire.');return;}
   const button=document.getElementById('saveLayover');button.disabled=true;button.textContent='Enregistrement…';
